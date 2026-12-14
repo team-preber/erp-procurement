@@ -20,8 +20,13 @@ repositories {
 
 extra["springCloudVersion"] = "2026.0.0"
 
+// querydsl-jpa 버전과 JPAQueryFactory 빈은 erp-common-querydsl이 관리한다.
+// annotationProcessor는 전이되지 않으므로 apt만 erp-common-querydsl 주석에 적힌 버전으로 직접 선언한다.
+val querydslAptVersion = "7.8"
+
 dependencies {
     implementation("com.preber:erp-common-web:0.0.1-SNAPSHOT")
+    implementation("com.preber:erp-common-querydsl:0.0.1-SNAPSHOT")
     implementation("com.preber:erp-common-security:0.0.1-SNAPSHOT")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -34,6 +39,8 @@ dependencies {
     compileOnly("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
     annotationProcessor("org.projectlombok:lombok")
+    annotationProcessor("io.github.openfeign.querydsl:querydsl-apt:$querydslAptVersion:jpa")
+    annotationProcessor("jakarta.persistence:jakarta.persistence-api")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
