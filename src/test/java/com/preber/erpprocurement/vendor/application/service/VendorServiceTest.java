@@ -375,11 +375,16 @@ class VendorServiceTest {
     @DisplayName("공급사 활성 상태 변경")
     class ChangeVendorStatus {
 
+        private List<VendorCategory> dongbangCategories(List<Long> categoryIds) {
+            return categoryIds.stream().map(categoryId -> vendorCategory(dongbang, categoryId)).toList();
+        }
+
         @Test
         @DisplayName("잠근 공급사의 활성 여부를 바꾸고, 같은 상태로 다시 요청해도 성공한다")
         void changesActiveIdempotently() {
             given(vendorRepository.findByIdForUpdate(4L)).willReturn(Optional.of(dongbang));
-            givenCategories(dongbang, List.of(20L), new CategoryNames(Map.of(20L, "전장")));
+            given(vendorCategoryRepository.findByVendor_Id(4L)).willReturn(dongbangCategories(List.of(20L)));
+            given(vendorCategoryReader.readCategories(List.of(20L))).willReturn(new CategoryNames(Map.of(20L, "전장")));
 
             VendorResponse first = vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
             VendorResponse second = vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
@@ -387,31 +392,45 @@ class VendorServiceTest {
             assertThat(first.active()).isFalse();
             assertThat(second.active()).isFalse();
             assertThat(dongbang.isActive()).isFalse();
+            assertThat(second.categories()).containsExactly(VendorCategoryResponse.of(20L, "전장"));
         }
 
         @Test
         @DisplayName("분류명은 공급사를 잠그기 전에 읽는다")
         void readsCategoriesBeforeLock() {
             given(vendorRepository.findByIdForUpdate(4L)).willReturn(Optional.of(dongbang));
-            givenCategories(dongbang, List.of(20L), new CategoryNames(Map.of(20L, "전장")));
+            given(vendorCategoryRepository.findByVendor_Id(4L)).willReturn(dongbangCategories(List.of(20L)));
+            given(vendorCategoryReader.readCategories(List.of(20L))).willReturn(new CategoryNames(Map.of(20L, "전장")));
 
             vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
 
             InOrder inOrder = inOrder(vendorCategoryReader, vendorRepository);
-            inOrder.verify(vendorCategoryReader).readCategories(anyList());
+            inOrder.verify(vendorCategoryReader).readCategories(List.of(20L));
             inOrder.verify(vendorRepository).findByIdForUpdate(4L);
+        }
+
+        @Test
+        @DisplayName("응답의 분류는 잠근 뒤의 현재 분류로 만들고, 그사이 추가된 분류는 이름 없이 둔다")
+        void respondsWithCategoriesAfterLock() {
+            given(vendorRepository.findByIdForUpdate(4L)).willReturn(Optional.of(dongbang));
+            given(vendorCategoryRepository.findByVendor_Id(4L))
+                    .willReturn(dongbangCategories(List.of(20L, 40L)), dongbangCategories(List.of(20L, 30L)));
+            given(vendorCategoryReader.readCategories(List.of(20L, 40L)))
+                    .willReturn(new CategoryNames(Map.of(20L, "전장", 40L, "제동")));
+
+            VendorResponse response = vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
+
+            assertThat(response.categories()).containsExactly(
+                    VendorCategoryResponse.of(20L, "전장"), VendorCategoryResponse.of(30L, null));
         }
 
         @Test
         @DisplayName("Item 장애로 분류명을 읽지 못해도 상태를 바꾸고 분류는 이름 없이 응답한다")
         void changesActiveWhenItemUnavailable() {
             given(vendorRepository.findByIdForUpdate(4L)).willReturn(Optional.of(dongbang));
-            given(vendorCategoryRepository.findByVendor_IdIn(List.of(4L)))
-                    .willReturn(List.of(vendorCategory(dongbang, 30L), vendorCategory(dongbang, 20L)));
-            given(vendorCategoryReader.readCategories(anyList()))
+            given(vendorCategoryRepository.findByVendor_Id(4L)).willReturn(dongbangCategories(List.of(30L, 20L)));
+            given(vendorCategoryReader.readCategories(List.of(30L, 20L)))
                     .willThrow(new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE));
-            given(vendorCategoryRepository.findByVendor_Id(4L))
-                    .willReturn(List.of(vendorCategory(dongbang, 30L), vendorCategory(dongbang, 20L)));
 
             VendorResponse response = vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
 

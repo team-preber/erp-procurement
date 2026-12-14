@@ -142,12 +142,13 @@ public class VendorService {
     @Transactional
     public VendorResponse changeVendorStatus(Long vendorId, VendorStatusUpdateRequest request) {
         // 분류명은 공급사를 잠그기 전에 읽어 Item 응답을 기다리는 동안 같은 공급사의 다른 변경을 막지 않는다.
-        List<VendorCategoryResponse> categories = categoriesOrIdsOnly(vendorId);
+        CategoryNames categoryNames = categoryNamesOf(vendorId);
         Vendor vendor = findVendorForUpdate(vendorId);
         vendor.changeActive(request.active());
         vendorRepository.flush();
 
-        return VendorResponse.of(vendor, categories,
+        // 응답의 분류는 잠근 뒤의 현재 분류로 만든다. 그사이 추가된 분류는 이름 없이 둔다.
+        return VendorResponse.of(vendor, toCategoryResponses(categoryIdsOf(vendorId), categoryNames),
                 purchaseOrderRepository.findLastConfirmedAtByVendorId(vendorId));
     }
 
@@ -217,18 +218,21 @@ public class VendorService {
     }
 
     // 분류명은 응답 보강용이다. Item 장애가 거래 중단을 막지 않도록 이름 없이 분류 ID만 응답한다.
-    private List<VendorCategoryResponse> categoriesOrIdsOnly(Long vendorId) {
+    private CategoryNames categoryNamesOf(Long vendorId) {
         try {
-            return categoriesOf(vendorId);
+            return vendorCategoryReader.readCategories(categoryIdsOf(vendorId));
         } catch (VendorException exception) {
             if (exception.getErrorCode() != VendorErrorCode.ITEM_SERVICE_UNAVAILABLE) {
                 throw exception;
             }
-            List<Long> categoryIds = vendorCategoryRepository.findByVendor_Id(vendorId).stream()
-                    .map(VendorCategory::getCategoryId)
-                    .toList();
-            return toCategoryResponses(categoryIds, CategoryNames.empty());
+            return CategoryNames.empty();
         }
+    }
+
+    private List<Long> categoryIdsOf(Long vendorId) {
+        return vendorCategoryRepository.findByVendor_Id(vendorId).stream()
+                .map(VendorCategory::getCategoryId)
+                .toList();
     }
 
     // 여러 공급사의 담당 분류를 모아 Item을 한 번만 호출한다.
