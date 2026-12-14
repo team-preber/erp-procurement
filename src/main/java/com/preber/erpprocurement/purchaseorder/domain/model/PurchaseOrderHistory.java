@@ -45,14 +45,14 @@ public class PurchaseOrderHistory extends BaseCreatedTimeEntity {
     @Column(name = "actor_name", nullable = false, length = 50)
     private String actorName;
 
-    // User 서비스의 역할 enum에 의존하지 않도록 스냅샷 문자열로 둔다.
+    @Enumerated(EnumType.STRING)
     @Column(name = "actor_role", nullable = false, length = 20)
-    private String actorRole;
+    private ActorRole actorRole;
 
     @Builder
     private PurchaseOrderHistory(PurchaseOrder purchaseOrder, PurchaseOrderStatus previousStatus,
                                  PurchaseOrderStatus newStatus, Long actorUserId, String actorName,
-                                 String actorRole) {
+                                 ActorRole actorRole) {
         this.purchaseOrder = purchaseOrder;
         this.previousStatus = previousStatus;
         this.newStatus = newStatus;
