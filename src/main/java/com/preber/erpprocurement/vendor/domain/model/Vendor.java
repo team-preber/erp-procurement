@@ -53,7 +53,8 @@ public class Vendor extends BaseTimeEntity {
     private boolean active;
 
     @Builder
-    private Vendor(String code, String name, String contactName, String phone, String orderEmail, String address, PaymentTerms paymentTerms, String memo) {
+    private Vendor(String code, String name, String contactName, String phone, String orderEmail, String address,
+                   PaymentTerms paymentTerms, String memo) {
         this.code = code;
         this.name = name;
         this.contactName = contactName;
@@ -63,6 +64,18 @@ public class Vendor extends BaseTimeEntity {
         this.paymentTerms = paymentTerms;
         this.memo = memo;
         this.active = true;
+    }
+
+    // 코드와 활성 여부는 바꾸지 않는다. 활성 여부는 changeActive로 바꾼다.
+    public void update(String name, String contactName, String phone, String orderEmail, String address,
+                       PaymentTerms paymentTerms, String memo) {
+        this.name = name;
+        this.contactName = contactName;
+        this.phone = phone;
+        this.orderEmail = orderEmail;
+        this.address = address;
+        this.paymentTerms = paymentTerms;
+        this.memo = memo;
     }
 
     public void changeActive(boolean active) {
