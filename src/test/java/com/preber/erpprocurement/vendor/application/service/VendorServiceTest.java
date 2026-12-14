@@ -1,6 +1,5 @@
 package com.preber.erpprocurement.vendor.application.service;
 
-import static com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderHistoryFixture.purchaseOrderHistory;
 import static com.preber.erpprocurement.vendor.domain.fixture.VendorCategoryFixture.vendorCategory;
 import static com.preber.erpprocurement.vendor.domain.fixture.VendorFixture.vendorWithId;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,6 +20,7 @@ import com.preber.erpcommon.web.response.PageResponse;
 import com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderActorName;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHistoryRepository;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotal;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
@@ -437,9 +437,9 @@ class VendorServiceTest {
                     .willReturn(new PageImpl<>(List.of(withLines, withoutLines), PageRequest.of(0, 10), 2));
             given(purchaseOrderRepository.sumLinesByPurchaseOrderIds(List.of(7L, 4L)))
                     .willReturn(List.of(new PurchaseOrderLineTotal(7L, 2L, 2_374_000L)));
-            given(purchaseOrderHistoryRepository.findByPurchaseOrder_IdInAndNewStatus(
+            given(purchaseOrderHistoryRepository.findActorNamesByNewStatus(
                     List.of(7L, 4L), PurchaseOrderStatus.DRAFT))
-                    .willReturn(List.of(purchaseOrderHistory(withLines, PurchaseOrderStatus.DRAFT, "박철수")));
+                    .willReturn(List.of(new PurchaseOrderActorName(7L, "박철수")));
             given(warehouseNameReader.readNames(List.of(1L, 2L))).willReturn(Map.of(1L, "대구 창고"));
 
             PageResponse<VendorPurchaseOrderResponse> response = vendorService.getVendorPurchaseOrders(

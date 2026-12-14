@@ -5,8 +5,8 @@ import com.preber.erpcommon.web.request.SortParser;
 import com.preber.erpcommon.web.request.SortSpec;
 import com.preber.erpcommon.web.response.PageResponse;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
-import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderHistory;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderActorName;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHistoryRepository;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotal;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
@@ -268,10 +268,10 @@ public class VendorService {
             return Map.of();
         }
         return purchaseOrderHistoryRepository
-                .findByPurchaseOrder_IdInAndNewStatus(purchaseOrderIds, PurchaseOrderStatus.DRAFT)
+                .findActorNamesByNewStatus(purchaseOrderIds, PurchaseOrderStatus.DRAFT)
                 .stream()
-                .collect(Collectors.toMap(history -> history.getPurchaseOrder().getId(),
-                        PurchaseOrderHistory::getActorName, (first, second) -> first));
+                .collect(Collectors.toMap(PurchaseOrderActorName::purchaseOrderId,
+                        PurchaseOrderActorName::actorName, (first, second) -> first));
     }
 
     // 최소 3자리로 0을 채우고 999 다음은 자리수를 늘린다(VD-001, VD-1000). 자르지 않는다.

@@ -12,7 +12,6 @@ import com.preber.erpcommon.querydsl.autoconfigure.ErpQuerydslAutoConfiguration;
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpprocurement.global.config.JpaAuditingConfig;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
-import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderHistory;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
@@ -205,11 +204,12 @@ class PurchaseOrderRepositoryTest {
         @Test
         @DisplayName("작성자 이름은 생성(DRAFT) 이력에서만 읽고 다른 상태 이력은 고르지 않는다")
         void findsCreationHistories() {
-            assertThat(purchaseOrderHistoryRepository.findByPurchaseOrder_IdInAndNewStatus(
+            assertThat(purchaseOrderHistoryRepository.findActorNamesByNewStatus(
                     List.of(draftOrder.getId(), confirmedOrder.getId(), receivedOrder.getId()),
                     PurchaseOrderStatus.DRAFT))
-                    .extracting(PurchaseOrderHistory::getActorName)
-                    .containsExactlyInAnyOrder("박철수", "이영희");
+                    .containsExactlyInAnyOrder(
+                            new PurchaseOrderActorName(draftOrder.getId(), "박철수"),
+                            new PurchaseOrderActorName(confirmedOrder.getId(), "이영희"));
         }
     }
 }
