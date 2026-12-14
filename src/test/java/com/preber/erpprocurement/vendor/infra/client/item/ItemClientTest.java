@@ -121,6 +121,18 @@ class ItemClientTest {
     }
 
     @Test
+    @DisplayName("상위 분류 필드가 빠진 응답은 대분류로 읽지 않고 FeignException으로 바뀐다")
+    void rejectsMissingParentCategoryId() {
+        respond(200, """
+                {"status": 200, "data": [{"id": 21, "code": "WIRE", "name": "배선", "parentId": 20}]}
+                """);
+
+        Throwable thrown = catchThrowable(() -> itemClient.getCategories(List.of(21L)));
+
+        assertThat(thrown).isInstanceOf(FeignException.class);
+    }
+
+    @Test
     @DisplayName("오류 응답은 FeignException으로 바뀐다")
     void throwsFeignExceptionOnError() {
         respond(500, """
