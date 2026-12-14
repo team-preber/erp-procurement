@@ -64,4 +64,8 @@ public class Vendor extends BaseTimeEntity {
         this.memo = memo;
         this.active = true;
     }
+
+    public void changeActive(boolean active) {
+        this.active = active;
+    }
 }

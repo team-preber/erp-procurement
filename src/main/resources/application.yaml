@@ -1,3 +1,27 @@
 spring:
   application:
     name: erp-procurement
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/erp_procurement}
+    username: ${DB_USERNAME:erp}
+    password: ${DB_PASSWORD:erp}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  # JWT 검증. 공개키는 User/Auth의 서명 키와 짝이어야 하며 저장소에 두지 않고 환경 변수로 받는다.
+  # 환경 변수가 없으면 로컬 개발용 키(tools/jwt/generate-dev-keys.sh로 생성)를 쓴다.
+  # 필터 체인과 역할 검사는 erp-common-security가 자동 설정한다.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:../.local/jwt/dev-public.pem}
+          audiences: ${JWT_AUDIENCE:erp-api}
+
+server:
+  port: ${SERVER_PORT:8084}
+
+erp:
+  security:
+    issuer: ${JWT_ISSUER:erp-auth}

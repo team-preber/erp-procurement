@@ -1,6 +1,8 @@
 package com.preber.erpprocurement.purchaseorder.domain.model;
 
 import com.preber.erpprocurement.global.entity.BaseTimeEntity;
+import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
+import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -103,5 +105,56 @@ public class PurchaseOrder extends BaseTimeEntity {
         this.memo = memo;
         this.createdByUserId = createdByUserId;
         this.status = PurchaseOrderStatus.DRAFT;
+    }
+
+    // 라인 번호는 1부터 추가 순서대로 매긴다. 등록 이후에는 라인을 추가하지 않는다.
+    public PurchaseOrderLine addLine(Long itemId, String itemSku, String itemName, String unit,
+                                     long quantity, long unitPrice) {
+        validateStatus(PurchaseOrderStatus.DRAFT);
+        PurchaseOrderLine line = PurchaseOrderLine.builder()
+                .purchaseOrder(this)
+                .lineNumber(lines.size() + 1)
+                .itemId(itemId)
+                .itemSku(itemSku)
+                .itemName(itemName)
+                .unit(unit)
+                .quantity(quantity)
+                .unitPrice(unitPrice)
+                .build();
+        lines.add(line);
+        return line;
+    }
+
+    public void confirm(Long userId, Instant confirmedAt) {
+        validateStatus(PurchaseOrderStatus.DRAFT);
+        this.status = PurchaseOrderStatus.CONFIRMED;
+        this.confirmedByUserId = userId;
+        this.confirmedAt = confirmedAt;
+    }
+
+    // 부분 입고는 없다. CONFIRMED 주문의 모든 라인을 발주 수량 전량으로 한 번에 입고한다.
+    public void receive(Long userId, LocalDate receiptDate, String receiptMemo, Instant receivedAt) {
+        validateStatus(PurchaseOrderStatus.CONFIRMED);
+        this.status = PurchaseOrderStatus.RECEIVED;
+        this.receivedByUserId = userId;
+        this.receiptDate = receiptDate;
+        this.receiptMemo = receiptMemo;
+        this.receivedAt = receivedAt;
+    }
+
+    public void cancel(Long userId, String cancelReason, Instant canceledAt) {
+        if (status != PurchaseOrderStatus.DRAFT && status != PurchaseOrderStatus.CONFIRMED) {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+        }
+        this.status = PurchaseOrderStatus.CANCELED;
+        this.canceledByUserId = userId;
+        this.cancelReason = cancelReason;
+        this.canceledAt = canceledAt;
+    }
+
+    private void validateStatus(PurchaseOrderStatus expected) {
+        if (status != expected) {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+        }
     }
 }
