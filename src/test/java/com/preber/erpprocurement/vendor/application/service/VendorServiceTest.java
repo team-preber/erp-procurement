@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -64,6 +65,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -385,6 +387,19 @@ class VendorServiceTest {
             assertThat(first.active()).isFalse();
             assertThat(second.active()).isFalse();
             assertThat(dongbang.isActive()).isFalse();
+        }
+
+        @Test
+        @DisplayName("분류명은 공급사를 잠그기 전에 읽는다")
+        void readsCategoriesBeforeLock() {
+            given(vendorRepository.findByIdForUpdate(4L)).willReturn(Optional.of(dongbang));
+            givenCategories(dongbang, List.of(20L), new CategoryNames(Map.of(20L, "전장")));
+
+            vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
+
+            InOrder inOrder = inOrder(vendorCategoryReader, vendorRepository);
+            inOrder.verify(vendorCategoryReader).readCategories(anyList());
+            inOrder.verify(vendorRepository).findByIdForUpdate(4L);
         }
 
         @Test

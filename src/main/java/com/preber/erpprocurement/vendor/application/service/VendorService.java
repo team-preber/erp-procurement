@@ -141,11 +141,13 @@ public class VendorService {
     // 같은 상태로 다시 요청해도 성공한다. 진행 중 주문이 있어도 거래 중단할 수 있고 기존 주문은 그대로 둔다.
     @Transactional
     public VendorResponse changeVendorStatus(Long vendorId, VendorStatusUpdateRequest request) {
+        // 분류명은 공급사를 잠그기 전에 읽어 Item 응답을 기다리는 동안 같은 공급사의 다른 변경을 막지 않는다.
+        List<VendorCategoryResponse> categories = categoriesOrIdsOnly(vendorId);
         Vendor vendor = findVendorForUpdate(vendorId);
         vendor.changeActive(request.active());
         vendorRepository.flush();
 
-        return VendorResponse.of(vendor, categoriesOrIdsOnly(vendorId),
+        return VendorResponse.of(vendor, categories,
                 purchaseOrderRepository.findLastConfirmedAtByVendorId(vendorId));
     }
 
