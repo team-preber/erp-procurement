@@ -141,14 +141,12 @@ public class VendorService {
     // 같은 상태로 다시 요청해도 성공한다. 진행 중 주문이 있어도 거래 중단할 수 있고 기존 주문은 그대로 둔다.
     @Transactional
     public VendorResponse changeVendorStatus(Long vendorId, VendorStatusUpdateRequest request) {
-        // 분류명은 공급사를 잠그기 전에 읽어 Item 응답을 기다리는 동안 같은 공급사의 다른 변경을 막지 않는다.
-        CategoryNames categoryNames = categoryNamesOf(vendorId);
         Vendor vendor = findVendorForUpdate(vendorId);
         vendor.changeActive(request.active());
         vendorRepository.flush();
 
-        // 응답의 분류는 잠근 뒤의 현재 분류로 만든다. 그사이 추가된 분류는 이름 없이 둔다.
-        return VendorResponse.of(vendor, toCategoryResponses(categoryIdsOf(vendorId), categoryNames),
+        List<Long> categoryIds = categoryIdsOf(vendorId);
+        return VendorResponse.of(vendor, toCategoryResponses(categoryIds, categoryNamesOf(categoryIds)),
                 purchaseOrderRepository.findLastConfirmedAtByVendorId(vendorId));
     }
 
@@ -218,9 +216,9 @@ public class VendorService {
     }
 
     // 분류명은 응답 보강용이다. Item 장애가 거래 중단을 막지 않도록 이름 없이 분류 ID만 응답한다.
-    private CategoryNames categoryNamesOf(Long vendorId) {
+    private CategoryNames categoryNamesOf(List<Long> categoryIds) {
         try {
-            return vendorCategoryReader.readCategories(categoryIdsOf(vendorId));
+            return vendorCategoryReader.readCategories(categoryIds);
         } catch (VendorException exception) {
             if (exception.getErrorCode() != VendorErrorCode.ITEM_SERVICE_UNAVAILABLE) {
                 throw exception;
