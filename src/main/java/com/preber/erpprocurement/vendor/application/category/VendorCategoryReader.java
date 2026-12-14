@@ -41,7 +41,7 @@ public class VendorCategoryReader {
         return toNames(categories);
     }
 
-    // 저장된 담당 분류의 이름을 읽는다. 그사이 Item에서 사라진 분류는 이름 없이 둔다.
+    // 저장된 담당 분류의 이름을 읽는다. Item 분류는 삭제되지 않으므로 저장된 분류는 모두 조회된다고 본다.
     public CategoryNames readCategories(Collection<Long> categoryIds) {
         return toNames(readById(categoryIds));
     }
