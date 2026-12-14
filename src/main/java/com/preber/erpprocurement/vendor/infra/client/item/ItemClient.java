@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @FeignClient(name = "erp-item", url = "${erp.clients.item.url}", path = "/internal/v1/categories")
 public interface ItemClient {
 
-    // 분류 id 목록 조회. categoryIds=1&categoryIds=2처럼 반복 쿼리로 보낸다. 없는 id가 있으면 404다.
+    // 분류 id 목록 조회. categoryIds=1&categoryIds=2처럼 반복 쿼리로 보낸다. 찾은 분류만 오고 없는 id는 빠진다.
     @GetMapping
     ItemServiceResponse<List<CategoryResponse>> getCategories(@RequestParam("categoryIds") List<Long> categoryIds);
 }
