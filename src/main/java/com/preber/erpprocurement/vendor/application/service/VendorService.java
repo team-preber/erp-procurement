@@ -145,7 +145,7 @@ public class VendorService {
         vendor.changeActive(request.active());
         vendorRepository.flush();
 
-        return VendorResponse.of(vendor, categoriesOf(vendorId),
+        return VendorResponse.of(vendor, categoriesOrIdsOnly(vendorId),
                 purchaseOrderRepository.findLastConfirmedAtByVendorId(vendorId));
     }
 
@@ -212,6 +212,21 @@ public class VendorService {
 
     private List<VendorCategoryResponse> categoriesOf(Long vendorId) {
         return categoriesByVendor(List.of(vendorId)).getOrDefault(vendorId, List.of());
+    }
+
+    // 분류명은 응답 보강용이다. Item 장애가 거래 중단을 막지 않도록 이름 없이 분류 ID만 응답한다.
+    private List<VendorCategoryResponse> categoriesOrIdsOnly(Long vendorId) {
+        try {
+            return categoriesOf(vendorId);
+        } catch (VendorException exception) {
+            if (exception.getErrorCode() != VendorErrorCode.ITEM_SERVICE_UNAVAILABLE) {
+                throw exception;
+            }
+            List<Long> categoryIds = vendorCategoryRepository.findByVendor_Id(vendorId).stream()
+                    .map(VendorCategory::getCategoryId)
+                    .toList();
+            return toCategoryResponses(categoryIds, CategoryNames.empty());
+        }
     }
 
     // 여러 공급사의 담당 분류를 모아 Item을 한 번만 호출한다.

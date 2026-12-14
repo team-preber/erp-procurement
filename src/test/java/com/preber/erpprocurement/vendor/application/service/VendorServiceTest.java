@@ -388,6 +388,24 @@ class VendorServiceTest {
         }
 
         @Test
+        @DisplayName("Item 장애로 분류명을 읽지 못해도 상태를 바꾸고 분류는 이름 없이 응답한다")
+        void changesActiveWhenItemUnavailable() {
+            given(vendorRepository.findByIdForUpdate(4L)).willReturn(Optional.of(dongbang));
+            given(vendorCategoryRepository.findByVendor_IdIn(List.of(4L)))
+                    .willReturn(List.of(vendorCategory(dongbang, 30L), vendorCategory(dongbang, 20L)));
+            given(vendorCategoryReader.readCategories(anyList()))
+                    .willThrow(new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE));
+            given(vendorCategoryRepository.findByVendor_Id(4L))
+                    .willReturn(List.of(vendorCategory(dongbang, 30L), vendorCategory(dongbang, 20L)));
+
+            VendorResponse response = vendorService.changeVendorStatus(4L, new VendorStatusUpdateRequest(false));
+
+            assertThat(dongbang.isActive()).isFalse();
+            assertThat(response.categories()).containsExactly(
+                    VendorCategoryResponse.of(20L, null), VendorCategoryResponse.of(30L, null));
+        }
+
+        @Test
         @DisplayName("공급사가 없으면 404 VENDOR_NOT_FOUND")
         void rejectsMissingVendor() {
             given(vendorRepository.findByIdForUpdate(99L)).willReturn(Optional.empty());
