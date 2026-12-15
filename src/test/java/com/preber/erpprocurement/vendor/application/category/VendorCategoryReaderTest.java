@@ -72,16 +72,6 @@ class VendorCategoryReaderTest {
     }
 
     @Test
-    @DisplayName("Item이 CATEGORY_NOT_FOUND로 응답하면 404 CATEGORY_NOT_FOUND")
-    void mapsCategoryNotFound() {
-        given(itemClient.getCategories(List.of(99L))).willThrow(errorOf(404,
-                "{\"status\": 404, \"code\": \"CATEGORY_NOT_FOUND\", \"message\": \"분류를 찾을 수 없습니다.\"}"));
-
-        assertErrorCode(catchThrowable(() -> vendorCategoryReader.readTopLevelCategories(List.of(99L))),
-                VendorErrorCode.CATEGORY_NOT_FOUND);
-    }
-
-    @Test
     @DisplayName("응답에 요청한 분류가 빠져 있으면 404 CATEGORY_NOT_FOUND")
     void rejectsMissingCategoryInResponse() {
         given(itemClient.getCategories(List.of(20L, 30L))).willReturn(new ItemServiceResponse<>(200, List.of(ELECTRIC)));
@@ -91,7 +81,7 @@ class VendorCategoryReaderTest {
     }
 
     @Test
-    @DisplayName("경로가 없어 나온 404는 분류 없음이 아니라 503 ITEM_SERVICE_UNAVAILABLE")
+    @DisplayName("Item의 404는 분류 없음이 아니라 503 ITEM_SERVICE_UNAVAILABLE")
     void mapsRouteNotFoundToUnavailable() {
         given(itemClient.getCategories(List.of(20L))).willThrow(errorOf(404,
                 "{\"status\": 404, \"code\": \"NOT_FOUND\", \"message\": \"요청한 리소스를 찾을 수 없습니다.\"}"));

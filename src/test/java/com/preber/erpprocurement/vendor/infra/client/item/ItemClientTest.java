@@ -104,8 +104,8 @@ class ItemClientTest {
     void requestsCategoriesWithRepeatedQuery() {
         respond(200, """
                 {"status": 200, "data": [
-                  {"id": 20, "code": "ELEC", "name": "전장", "parentId": null, "hasChildren": true},
-                  {"id": 21, "code": "WIRE", "name": "배선", "parentId": 20, "hasChildren": false}
+                  {"id": 20, "code": "ELEC", "name": "전장", "parentCategoryId": null},
+                  {"id": 21, "code": "WIRE", "name": "배선", "parentCategoryId": 20}
                 ]}
                 """);
         authenticateWithToken("user-access-token");
@@ -121,15 +121,27 @@ class ItemClientTest {
     }
 
     @Test
-    @DisplayName("404 응답은 본문을 담은 FeignException.NotFound로 바뀐다")
-    void throwsNotFoundWithBody() {
-        respond(404, """
-                {"status": 404, "code": "CATEGORY_NOT_FOUND", "message": "분류를 찾을 수 없습니다."}
+    @DisplayName("상위 분류 필드가 빠진 응답은 대분류로 읽지 않고 FeignException으로 바뀐다")
+    void rejectsMissingParentCategoryId() {
+        respond(200, """
+                {"status": 200, "data": [{"id": 21, "code": "WIRE", "name": "배선", "parentId": 20}]}
                 """);
 
-        Throwable thrown = catchThrowable(() -> itemClient.getCategories(List.of(99L)));
+        Throwable thrown = catchThrowable(() -> itemClient.getCategories(List.of(21L)));
 
-        assertThat(thrown).isInstanceOfSatisfying(FeignException.NotFound.class,
-                exception -> assertThat(exception.contentUTF8()).contains("CATEGORY_NOT_FOUND"));
+        assertThat(thrown).isInstanceOf(FeignException.class);
+    }
+
+    @Test
+    @DisplayName("오류 응답은 FeignException으로 바뀐다")
+    void throwsFeignExceptionOnError() {
+        respond(500, """
+                {"status": 500, "code": "INTERNAL_SERVER_ERROR", "message": "서버 오류가 발생했습니다."}
+                """);
+
+        Throwable thrown = catchThrowable(() -> itemClient.getCategories(List.of(20L)));
+
+        assertThat(thrown).isInstanceOfSatisfying(FeignException.class,
+                exception -> assertThat(exception.status()).isEqualTo(500));
     }
 }

@@ -9,7 +9,6 @@ import feign.FeignException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,12 +23,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class VendorCategoryReader {
 
-    // Item의 분류 없음 오류 코드. 경로가 없을 때의 404(NOT_FOUND)와 구분해 장애로 숨기지 않는다.
-    private static final Pattern CATEGORY_NOT_FOUND_BODY = Pattern.compile("\"code\"\\s*:\\s*\"CATEGORY_NOT_FOUND\"");
-
     private final ItemClient itemClient;
 
-    // 담당 분류로 지정할 분류를 확인한다. 모두 있고 대분류여야 한다.
+    // 담당 분류로 지정할 분류를 확인한다. 모두 있고 대분류여야 한다. Item은 찾은 분류만 돌려주므로 개수로 누락을 판단한다.
     public CategoryNames readTopLevelCategories(Collection<Long> categoryIds) {
         Map<Long, CategoryResponse> categories = readById(categoryIds);
         if (categories.size() < categoryIds.stream().distinct().count()) {
@@ -67,12 +63,6 @@ public class VendorCategoryReader {
         ItemServiceResponse<List<CategoryResponse>> response;
         try {
             response = itemClient.getCategories(categoryIds);
-        } catch (FeignException.NotFound exception) {
-            if (CATEGORY_NOT_FOUND_BODY.matcher(exception.contentUTF8()).find()) {
-                throw new VendorException(VendorErrorCode.CATEGORY_NOT_FOUND);
-            }
-            log.warn("분류 조회 경로를 찾지 못했습니다. categoryIds={}", categoryIds, exception);
-            throw new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
         } catch (FeignException exception) {
             log.warn("분류 조회에 실패했습니다. categoryIds={}", categoryIds, exception);
             throw new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);

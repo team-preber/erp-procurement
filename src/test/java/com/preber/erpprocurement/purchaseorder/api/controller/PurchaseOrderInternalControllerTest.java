@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
- * 구매 주문 내부 API의 요청 검증, 응답 형식과 인증을 검증한다.
+ * 구매 주문 내부 API의 요청 검증, 응답 형식과 인증, 역할별 접근을 검증한다. 내부 API는 모든 역할에 열고 명세에 없는 역할만 막는다.
  * 테스트 키쌍으로 실제 서명한 JWT를 보내 서명, issuer, audience 검증까지 실제 설정으로 확인한다.
  */
 @WebMvcTest(PurchaseOrderInternalController.class)
@@ -104,16 +104,27 @@ class PurchaseOrderInternalControllerTest {
     }
 
     @Nested
-    @DisplayName("인증")
+    @DisplayName("인증과 권한")
     class Authentication {
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ADMIN", "HQ_MANAGER", "HQ_STAFF", "BRANCH_MANAGER", "BRANCH_STAFF"})
-        @DisplayName("유효한 토큰이면 역할과 관계없이 200이다")
-        void allowsAnyRoleWithValidToken(String role) {
+        @DisplayName("허용 권한(ALL)의 모든 역할은 200이다")
+        void allowsAllRoles(String role) {
             given(purchaseOrderService.getInProgress(1L)).willReturn(PurchaseOrderInProgressResponse.of(1L, false));
 
             assertThat(getInProgress("1", TOKENS.validToken(role))).hasStatusOk();
+        }
+
+        @Test
+        @DisplayName("명세에 없는 역할은 403 ACCESS_DENIED이고 서비스를 호출하지 않는다")
+        void rejectsUnknownRole() {
+            MvcTestResult result = getInProgress("1", TOKENS.validToken("GUEST"));
+
+            assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
+            assertThat(result).headers().doesNotContainHeader(HttpHeaders.WWW_AUTHENTICATE);
+            verifyNoInteractions(purchaseOrderService);
         }
 
         @Test
