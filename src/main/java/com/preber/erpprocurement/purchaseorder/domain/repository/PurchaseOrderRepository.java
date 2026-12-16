@@ -2,6 +2,8 @@ package com.preber.erpprocurement.purchaseorder.domain.repository;
 
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderLineTotalQueryDto;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderStatusCountQueryDto;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -12,6 +14,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
+
+    // 시퀀스 번호는 트랜잭션이 롤백돼도 되돌리지 않으므로 주문 번호에 빈 번호가 생길 수 있다.
+    @Query(value = "SELECT nextval('purchase_order_number_seq')", nativeQuery = true)
+    long nextOrderNumberSequence();
 
     boolean existsByWarehouseIdAndStatusIn(Long warehouseId, Collection<PurchaseOrderStatus> statuses);
 

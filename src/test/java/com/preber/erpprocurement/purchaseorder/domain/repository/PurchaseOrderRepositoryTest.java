@@ -13,6 +13,9 @@ import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpprocurement.global.config.JpaAuditingConfig;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderActorNameQueryDto;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderLineTotalQueryDto;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderStatusCountQueryDto;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
 import jakarta.persistence.EntityManager;
@@ -210,6 +213,20 @@ class PurchaseOrderRepositoryTest {
                     .containsExactlyInAnyOrder(
                             new PurchaseOrderActorNameQueryDto(draftOrder.getId(), "박철수"),
                             new PurchaseOrderActorNameQueryDto(confirmedOrder.getId(), "이영희"));
+        }
+    }
+
+    @Nested
+    @DisplayName("주문 번호")
+    class OrderLookups {
+
+        @Test
+        @DisplayName("주문 번호 시퀀스는 호출할 때마다 1씩 늘어난다")
+        void incrementsOrderNumberSequence() {
+            long first = purchaseOrderRepository.nextOrderNumberSequence();
+            long second = purchaseOrderRepository.nextOrderNumberSequence();
+
+            assertThat(second).isEqualTo(first + 1);
         }
     }
 }

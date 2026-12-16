@@ -2,6 +2,7 @@ package com.preber.erpprocurement.purchaseorder.domain.repository;
 
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderHistory;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderActorNameQueryDto;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;

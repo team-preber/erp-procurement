@@ -1,0 +1,144 @@
+package com.preber.erpprocurement.purchaseorder.api.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.preber.erpcommon.security.autoconfigure.ErpSecurityAutoConfiguration;
+import com.preber.erpcommon.security.testfixture.TestTokenFactory;
+import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
+import com.preber.erpcommon.web.autoconfigure.ErpJacksonAutoConfiguration;
+import com.preber.erpprocurement.global.security.AuthenticatedUser;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderLineCreateRequest;
+import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
+import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/**
+ * 구매 주문 API의 요청 바인딩, 검증, 응답 형식을 검증한다.
+ * 모든 API를 허용하는 ADMIN 토큰으로 요청한다. 역할별 접근은 PurchaseOrderControllerAuthorizationTest가 확인한다.
+ */
+@WebMvcTest(PurchaseOrderController.class)
+@ImportAutoConfiguration({ErpCommonWebAutoConfiguration.class, ErpJacksonAutoConfiguration.class,
+        ErpSecurityAutoConfiguration.class})
+class PurchaseOrderControllerTest {
+
+    static final String ADMIN_TOKEN = TestTokenFactory.fromTestKeys().validToken("42", "ADMIN");
+    private static final AuthenticatedUser ADMIN = new AuthenticatedUser(42L, "ADMIN");
+    static final String URI = "/api/v1/purchase-orders";
+
+    static final PurchaseOrderSummaryResponse SUMMARY = new PurchaseOrderSummaryResponse(15L, "PO-2026-0001", 1L,
+            "VD-001", "대한모터부품", 1L, "WH-HQ-001", "본사 중앙창고", PurchaseOrderStatus.DRAFT,
+            LocalDate.of(2026, 12, 20), 1, 200L, 1_680_000L, false, Instant.parse("2026-12-03T00:00:00Z"));
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @MockitoBean
+    PurchaseOrderCommandService purchaseOrderCommandService;
+
+    MockMvcTester.MockMvcRequestBuilder withToken(MockMvcTester.MockMvcRequestBuilder request) {
+        return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN_TOKEN);
+    }
+
+    MvcTestResult postJson(String uri, String body) {
+        return withToken(mvc.post().uri(uri)).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+    }
+
+    @Nested
+    @DisplayName("구매 주문 등록")
+    class Create {
+
+        static final String BODY_TEMPLATE = """
+                {"vendorId": 1, "warehouseId": 1, "expectedArrivalDate": "2026-12-20", "memo": "12월 정기 발주",
+                 "lines": [{"itemId": 214, "quantity": 200, "unitPrice": 8400}]%s}
+                """;
+        static final String VALID_BODY = BODY_TEMPLATE.formatted("");
+
+        @Test
+        @DisplayName("등록한 주문 요약을 201로 반환한다")
+        void returnsCreatedSummary() {
+            given(purchaseOrderCommandService.createPurchaseOrder(any(), any())).willReturn(SUMMARY);
+
+            MvcTestResult result = postJson(URI, VALID_BODY);
+
+            assertThat(result).hasStatus(HttpStatus.CREATED);
+            assertThat(result).bodyJson().extractingPath("$.data.orderNumber").isEqualTo("PO-2026-0001");
+            assertThat(result).bodyJson().extractingPath("$.data.overdue").isEqualTo(false);
+            assertThat(result).bodyJson().extractingPath("$.data.totalQuantity").isEqualTo(200);
+            assertThat(result).bodyJson().extractingPath("$.data.createdAt").isEqualTo("2026-12-03T09:00:00+09:00");
+        }
+
+        @ParameterizedTest(name = "기존 confirm 필드 포함 = {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("기존 confirm 필드가 있어도 등록 데이터만 서비스에 넘기고 DRAFT를 반환한다")
+        void passesOnlyDraftRegistrationFieldsToService(boolean includesLegacyConfirm) {
+            given(purchaseOrderCommandService.createPurchaseOrder(any(), any())).willReturn(SUMMARY);
+            String body = includesLegacyConfirm ? BODY_TEMPLATE.formatted(", \"confirm\": true") : VALID_BODY;
+
+            MvcTestResult result = postJson(URI, body);
+
+            assertThat(result).hasStatus(HttpStatus.CREATED);
+            assertThat(result).bodyJson().extractingPath("$.data.status").isEqualTo("DRAFT");
+            verify(purchaseOrderCommandService).createPurchaseOrder(eq(new PurchaseOrderCreateRequest(1L, 1L,
+                    LocalDate.of(2026, 12, 20), "12월 정기 발주",
+                    List.of(new PurchaseOrderLineCreateRequest(214L, 200L, 8_400L)))), eq(ADMIN));
+        }
+
+        static Stream<Arguments> invalidBodies() {
+            String line = "{\"itemId\": 214, \"quantity\": 1, \"unitPrice\": 1}";
+            String lines101 = String.join(",", java.util.Collections.nCopies(101, line));
+            return Stream.of(
+                    Arguments.of("라인 없음", body("1", "[]", "null"), "lines"),
+                    Arguments.of("라인 101개", body("1", "[" + lines101 + "]", "null"), "lines"),
+                    Arguments.of("수량 0", body("1", "[{\"itemId\": 214, \"quantity\": 0, \"unitPrice\": 1}]", "null"),
+                            "lines[0].quantity"),
+                    Arguments.of("단가 음수", body("1", "[{\"itemId\": 214, \"quantity\": 1, \"unitPrice\": -1}]", "null"),
+                            "lines[0].unitPrice"),
+                    Arguments.of("메모 501자", body("1", "[" + line + "]", "\"" + "가".repeat(501) + "\""), "memo"),
+                    Arguments.of("공급사 누락", body("null", "[" + line + "]", "null"), "vendorId"));
+        }
+
+        static String body(String vendorId, String lines, String memo) {
+            return """
+                    {"vendorId": %s, "warehouseId": 1, "expectedArrivalDate": "2026-12-20", "memo": %s, "lines": %s}
+                    """.formatted(vendorId, memo, lines);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("invalidBodies")
+        @DisplayName("잘못된 본문은 400 INVALID_INPUT_VALUE이고 서비스를 부르지 않는다")
+        void rejectsInvalidBody(String name, String body, String field) {
+            MvcTestResult result = postJson(URI, body);
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().contains(field);
+            verify(purchaseOrderCommandService, never()).createPurchaseOrder(any(), any());
+        }
+    }
+}
