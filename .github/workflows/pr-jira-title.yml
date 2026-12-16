@@ -1,12 +1,13 @@
-name: Add Jira issue key to PR title
+name: Add and validate Jira issue key in PR title
 
 on:
   pull_request_target:
-    types: [opened]
+    types: [opened, edited]
 
 permissions:
   pull-requests: write
 
 jobs:
   update-title:
+    if: github.event.action == 'opened' || github.event.changes.title != null
     uses: team-preber/erp-infra/.github/workflows/pr-jira-title.yml@dev
