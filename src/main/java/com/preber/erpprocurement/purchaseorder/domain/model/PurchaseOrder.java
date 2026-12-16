@@ -174,6 +174,11 @@ public class PurchaseOrder extends BaseTimeEntity {
         return status == PurchaseOrderStatus.CONFIRMED && expectedArrivalDate.isBefore(today);
     }
 
+    // 같은 사유의 취소 재요청은 기존 결과를 그대로 돌려준다.
+    public boolean isCanceledWith(String reason) {
+        return status == PurchaseOrderStatus.CANCELED && cancelReason.equals(reason);
+    }
+
     private void validateAmount(long quantity, long unitPrice) {
         try {
             Math.addExact(totalAmount(), Math.multiplyExact(quantity, unitPrice));

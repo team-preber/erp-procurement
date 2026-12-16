@@ -25,6 +25,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderReceiveRequest;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import java.time.Instant;
@@ -73,6 +76,9 @@ class PurchaseOrderControllerTest {
 
     @MockitoBean
     PurchaseOrderCommandService purchaseOrderCommandService;
+
+    @MockitoBean
+    PurchaseOrderReceiptService purchaseOrderReceiptService;
 
     MockMvcTester.MockMvcRequestBuilder withToken(MockMvcTester.MockMvcRequestBuilder request) {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN_TOKEN);
@@ -268,6 +274,104 @@ class PurchaseOrderControllerTest {
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
             verify(purchaseOrderService, never()).getPurchaseOrder(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 확정")
+    class Confirm {
+
+        @Test
+        @DisplayName("확정한 주문 요약을 200으로 반환한다")
+        void confirmsOrder() {
+            PurchaseOrderSummaryResponse confirmed = new PurchaseOrderSummaryResponse(15L, "PO-2026-0001", 1L,
+                    "VD-001", "대한모터부품", 1L, "WH-HQ-001", "본사 중앙창고", PurchaseOrderStatus.CONFIRMED,
+                    LocalDate.of(2026, 12, 20), 1, 200L, 1_680_000L, false, Instant.parse("2026-12-03T00:00:00Z"));
+            given(purchaseOrderCommandService.confirmPurchaseOrder(15L, ADMIN)).willReturn(confirmed);
+
+            MvcTestResult result = withToken(mvc.post().uri(URI + "/15/confirm")).exchange();
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result).bodyJson().extractingPath("$.data.status").isEqualTo("CONFIRMED");
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 입고")
+    class Receive {
+
+        MvcTestResult receive(String body) {
+            return postJson(URI + "/15/receive", body);
+        }
+
+        @Test
+        @DisplayName("입고를 마친 뒤 상세를 다시 읽어 반환한다")
+        void returnsDetailAfterReceive() {
+            given(purchaseOrderService.getPurchaseOrder(15L)).willReturn(DETAIL);
+
+            MvcTestResult result = receive("""
+                    {"receiptDate": "2026-12-12", "receiptMemo": "전량 입고"}
+                    """);
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result).bodyJson().extractingPath("$.data.orderNumber").isEqualTo("PO-2026-0001");
+            org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(purchaseOrderReceiptService, purchaseOrderService);
+            inOrder.verify(purchaseOrderReceiptService).receivePurchaseOrder(eq(15L),
+                    eq(new PurchaseOrderReceiveRequest(LocalDate.of(2026, 12, 12), "전량 입고")), eq(ADMIN));
+            inOrder.verify(purchaseOrderService).getPurchaseOrder(15L);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @org.junit.jupiter.params.provider.MethodSource("invalidBodies")
+        @DisplayName("잘못된 본문은 400 INVALID_INPUT_VALUE이고 입고하지 않는다")
+        void rejectsInvalidBody(String name, String body) {
+            MvcTestResult result = receive(body);
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            verify(purchaseOrderReceiptService, never()).receivePurchaseOrder(any(), any(), any());
+        }
+
+        static Stream<Arguments> invalidBodies() {
+            return Stream.of(
+                    Arguments.of("입고일 누락", "{\"receiptMemo\": \"전량 입고\"}"),
+                    Arguments.of("메모 501자", "{\"receiptDate\": \"2026-12-12\", \"receiptMemo\": \""
+                            + "가".repeat(501) + "\"}"));
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 취소")
+    class Cancel {
+
+        @Test
+        @DisplayName("취소 사유의 앞뒤 공백을 지워 서비스에 넘긴다")
+        void stripsCancelReason() {
+            given(purchaseOrderCommandService.cancelPurchaseOrder(eq(15L), any(), any())).willReturn(SUMMARY);
+
+            MvcTestResult result = postJson(URI + "/15/cancel", "{\"cancelReason\": \"  공급사 사정  \"}");
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            verify(purchaseOrderCommandService).cancelPurchaseOrder(eq(15L), eq(new PurchaseOrderCancelRequest("공급사 사정")), eq(ADMIN));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("invalidBodies")
+        @DisplayName("취소 사유가 비었거나 500자를 넘으면 400 INVALID_INPUT_VALUE")
+        void rejectsBlankReason(String name, String body) {
+            MvcTestResult result = postJson(URI + "/15/cancel", body);
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            verify(purchaseOrderCommandService, never()).cancelPurchaseOrder(any(), any(), any());
+        }
+
+        static Stream<Arguments> invalidBodies() {
+            return Stream.of(
+                    Arguments.of("빈 문자열", "{\"cancelReason\": \"\"}"),
+                    Arguments.of("공백만", "{\"cancelReason\": \"   \"}"),
+                    Arguments.of("누락", "{}"),
+                    Arguments.of("501자", "{\"cancelReason\": \"" + "가".repeat(501) + "\"}"));
         }
     }
 }

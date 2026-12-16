@@ -101,4 +101,16 @@ class PurchaseOrderTest {
 
         assertThat(order.isOverdue(TODAY)).isEqualTo(overdue);
     }
+
+    @Test
+    @DisplayName("같은 사유로 취소된 주문만 isCanceledWith가 true다")
+    void canceledWithSameReason() {
+        PurchaseOrder order = newOrder();
+        assertThat(order.isCanceledWith("공급사 사정")).isFalse();
+
+        order.cancel(1L, "공급사 사정", NOW);
+
+        assertThat(order.isCanceledWith("공급사 사정")).isTrue();
+        assertThat(order.isCanceledWith("단가 오류")).isFalse();
+    }
 }

@@ -7,6 +7,7 @@ import com.preber.erpcommon.security.autoconfigure.ErpSecurityAutoConfiguration;
 import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
 import java.time.Instant;
 import java.util.Arrays;
@@ -40,6 +41,7 @@ class PurchaseOrderControllerAuthorizationTest {
 
     private static final Set<String> ALL = Set.of("ADMIN", "HQ_MANAGER", "HQ_STAFF", "BRANCH_MANAGER", "BRANCH_STAFF");
     private static final Set<String> HQ = Set.of("ADMIN", "HQ_MANAGER", "HQ_STAFF");
+    private static final Set<String> MANAGER = Set.of("ADMIN", "HQ_MANAGER");
 
     private static final String CREATE_BODY = """
             {"vendorId": 1, "warehouseId": 1, "expectedArrivalDate": "2026-12-20",
@@ -55,6 +57,9 @@ class PurchaseOrderControllerAuthorizationTest {
     @MockitoBean
     private PurchaseOrderCommandService purchaseOrderCommandService;
 
+    @MockitoBean
+    private PurchaseOrderReceiptService purchaseOrderReceiptService;
+
     /** 명세의 API별 허용 권한. 요청 본문은 검증을 통과하는 값이라 권한 검사 결과만 응답에 드러난다. */
     private record Endpoint(String name, HttpMethod method, String uri, String body, Set<String> allowedRoles) {
 
@@ -69,6 +74,11 @@ class PurchaseOrderControllerAuthorizationTest {
             new Endpoint("PO-02 구매 주문 KPI 조회", HttpMethod.GET, "/api/v1/purchase-orders/overview", null, HQ),
             new Endpoint("PO-03 구매 주문 상세 조회", HttpMethod.GET, "/api/v1/purchase-orders/15", null, HQ),
             new Endpoint("PO-04 구매 주문 등록", HttpMethod.POST, "/api/v1/purchase-orders", CREATE_BODY, HQ),
+            new Endpoint("PO-05 구매 주문 확정", HttpMethod.POST, "/api/v1/purchase-orders/15/confirm", null, HQ),
+            new Endpoint("PO-06 구매 주문 전량 입고", HttpMethod.POST, "/api/v1/purchase-orders/15/receive",
+                    "{\"receiptDate\": \"2026-12-12\"}", HQ),
+            new Endpoint("PO-07 구매 주문 취소", HttpMethod.POST, "/api/v1/purchase-orders/15/cancel",
+                    "{\"cancelReason\": \"공급사 사정\"}", MANAGER),
     };
 
     static Stream<Arguments> endpointsAndRoles() {
@@ -107,7 +117,7 @@ class PurchaseOrderControllerAuthorizationTest {
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
         assertThat(result).headers().doesNotContainHeader(HttpHeaders.WWW_AUTHENTICATE);
-        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService);
+        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
     }
 
     @Test
@@ -117,14 +127,14 @@ class PurchaseOrderControllerAuthorizationTest {
 
         assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
-        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService);
+        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
     }
 
     @Test
     @DisplayName("토큰이 없으면 401 UNAUTHORIZED와 Bearer 인증 헤더를 반환한다")
     void rejectsMissingToken() {
         assertUnauthorized(call(ENDPOINTS[0], null));
-        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService);
+        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
     }
 
     @Test

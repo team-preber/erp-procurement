@@ -15,6 +15,7 @@ import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderHistory;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderActorNameQueryDto;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderStateQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderLineTotalQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderStatusCountQueryDto;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
@@ -219,7 +220,7 @@ class PurchaseOrderRepositoryTest {
     }
 
     @Nested
-    @DisplayName("주문 번호, 상세 조회")
+    @DisplayName("주문 번호, 잠금, 상세 조회")
     class OrderLookups {
 
         @Test
@@ -240,6 +241,53 @@ class PurchaseOrderRepositoryTest {
             PurchaseOrder found = purchaseOrderRepository.findWithVendorById(id).orElseThrow();
 
             assertThat(Hibernate.isInitialized(found.getVendor())).isTrue();
+        }
+
+        @Test
+        @DisplayName("잠금 조회는 주문을 찾고 없으면 비어 있다")
+        void findsForUpdate() {
+            Long id = purchaseOrderRepository.findAll().getFirst().getId();
+
+            assertThat(purchaseOrderRepository.findByIdForUpdate(id)).isPresent();
+            assertThat(purchaseOrderRepository.findByIdForUpdate(-1L)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("잠그기 전 확인용으로 주문의 상태와 납품 창고만 읽는다")
+        void findsState() {
+            PurchaseOrder order = purchaseOrderRepository.findAll().getFirst();
+
+            assertThat(purchaseOrderRepository.findStateById(order.getId()))
+                    .contains(new PurchaseOrderStateQueryDto(order.getStatus(), order.getWarehouseId()));
+            assertThat(purchaseOrderRepository.findStateById(-1L)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("주문 라인의 부품 ID를 읽는다")
+        void findsLineItemIds() {
+            Vendor vendor = purchaseOrderRepository.findAll().getFirst().getVendor();
+            PurchaseOrder order = purchaseOrderRepository.save(
+                    withLine(withLine(draft(vendor, DRAFT_WAREHOUSE, "PO-301"), 1, 1_000), 2, 2_000));
+
+            assertThat(purchaseOrderRepository.findItemIdsByPurchaseOrderId(order.getId()))
+                    .containsExactlyInAnyOrder(100L, 101L);
+        }
+
+        @Test
+        @DisplayName("확인용 조회는 주문을 영속성 컨텍스트에 올리지 않아 잠금 조회가 DB의 최신 상태를 읽는다")
+        void lockedReadSeesLatestStatusAfterStateRead() {
+            Long id = purchaseOrderRepository.findAll().stream()
+                    .filter(order -> order.getStatus() == PurchaseOrderStatus.DRAFT).findFirst().orElseThrow().getId();
+            entityManager.clear();
+            assertThat(purchaseOrderRepository.findStateById(id).orElseThrow().status())
+                    .isEqualTo(PurchaseOrderStatus.DRAFT);
+            entityManager.createNativeQuery("UPDATE purchase_orders SET status = 'CANCELED' WHERE id = :id")
+                    .setParameter("id", id)
+                    .executeUpdate();
+
+            PurchaseOrder locked = purchaseOrderRepository.findByIdForUpdate(id).orElseThrow();
+
+            assertThat(locked.getStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
         }
 
         @Test
