@@ -1,0 +1,12 @@
+name: Add Jira issue key to PR title
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  update-title:
+    uses: team-preber/erp-infra/.github/workflows/pr-jira-title.yml@dev
