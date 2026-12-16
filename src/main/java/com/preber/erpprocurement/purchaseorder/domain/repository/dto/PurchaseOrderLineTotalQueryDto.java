@@ -1,4 +1,4 @@
-package com.preber.erpprocurement.purchaseorder.domain.repository;
+package com.preber.erpprocurement.purchaseorder.domain.repository.dto;
 
 /**
  * 구매 주문 한 건의 라인 합계.

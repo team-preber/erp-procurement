@@ -2,6 +2,8 @@ package com.preber.erpprocurement.purchaseorder.domain.repository;
 
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderLineTotalQueryDto;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderStatusCountQueryDto;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.preber.erpprocurement.purchaseorder.domain.repository;
+package com.preber.erpprocurement.purchaseorder.domain.repository.dto;
 
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 
