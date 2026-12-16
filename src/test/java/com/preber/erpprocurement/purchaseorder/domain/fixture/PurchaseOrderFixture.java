@@ -47,4 +47,10 @@ public final class PurchaseOrderFixture {
                 "브레이크 패드", "EA", quantity, unitPrice);
         return purchaseOrder;
     }
+
+    public static PurchaseOrder withLine(PurchaseOrder purchaseOrder, Long itemId, String unit, long quantity,
+                                         long unitPrice) {
+        purchaseOrder.addLine(itemId, "SKU-" + itemId, "부품 " + itemId, unit, quantity, unitPrice);
+        return purchaseOrder;
+    }
 }

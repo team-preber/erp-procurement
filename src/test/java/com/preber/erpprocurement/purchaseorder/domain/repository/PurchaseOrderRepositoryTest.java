@@ -12,6 +12,7 @@ import com.preber.erpcommon.querydsl.autoconfigure.ErpQuerydslAutoConfiguration;
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpprocurement.global.config.JpaAuditingConfig;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
+import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderHistory;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderActorNameQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderLineTotalQueryDto;
@@ -24,6 +25,7 @@ import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -217,7 +219,7 @@ class PurchaseOrderRepositoryTest {
     }
 
     @Nested
-    @DisplayName("주문 번호")
+    @DisplayName("주문 번호, 상세 조회")
     class OrderLookups {
 
         @Test
@@ -227,6 +229,44 @@ class PurchaseOrderRepositoryTest {
             long second = purchaseOrderRepository.nextOrderNumberSequence();
 
             assertThat(second).isEqualTo(first + 1);
+        }
+
+        @Test
+        @DisplayName("상세 조회는 공급사를 함께 읽는다")
+        void loadsVendorWithOrder() {
+            Long id = purchaseOrderRepository.findAll().getFirst().getId();
+            entityManager.clear();
+
+            PurchaseOrder found = purchaseOrderRepository.findWithVendorById(id).orElseThrow();
+
+            assertThat(Hibernate.isInitialized(found.getVendor())).isTrue();
+        }
+
+        @Test
+        @DisplayName("주문 이력은 생성 시각 최신순이고 같으면 ID 내림차순이다")
+        void ordersHistoriesByCreatedAtDescThenIdDesc() {
+            PurchaseOrder order = purchaseOrderRepository.findAll().getFirst();
+            List<PurchaseOrderHistory> saved = purchaseOrderHistoryRepository.saveAll(List.of(
+                    purchaseOrderHistory(order, PurchaseOrderStatus.DRAFT, "가"),
+                    purchaseOrderHistory(order, PurchaseOrderStatus.CONFIRMED, "나"),
+                    purchaseOrderHistory(order, PurchaseOrderStatus.RECEIVED, "다")));
+            entityManager.flush();
+            setCreatedAt(saved.get(0), "2026-12-03T00:00:00Z");
+            setCreatedAt(saved.get(1), "2026-12-03T01:00:00Z");
+            setCreatedAt(saved.get(2), "2026-12-03T01:00:00Z");
+            entityManager.clear();
+
+            List<PurchaseOrderHistory> histories =
+                    purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(order.getId());
+
+            assertThat(histories).extracting(PurchaseOrderHistory::getActorName).containsExactly("다", "나", "가");
+        }
+
+        private void setCreatedAt(PurchaseOrderHistory history, String createdAt) {
+            entityManager.createNativeQuery("UPDATE purchase_order_histories SET created_at = CAST(:at AS TIMESTAMPTZ) WHERE id = :id")
+                    .setParameter("at", createdAt)
+                    .setParameter("id", history.getId())
+                    .executeUpdate();
         }
     }
 }

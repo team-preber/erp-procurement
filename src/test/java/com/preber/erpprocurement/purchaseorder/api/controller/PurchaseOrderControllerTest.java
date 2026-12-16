@@ -14,8 +14,18 @@ import com.preber.erpcommon.web.autoconfigure.ErpJacksonAutoConfiguration;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderLineCreateRequest;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderSearchRequest;
+import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderDetailResponse;
+import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderHistoryResponse;
+import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderLineResponse;
+import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderOverviewResponse;
+import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
+import com.preber.erpcommon.web.response.PageResponse;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -57,6 +67,9 @@ class PurchaseOrderControllerTest {
 
     @Autowired
     MockMvcTester mvc;
+
+    @MockitoBean
+    PurchaseOrderService purchaseOrderService;
 
     @MockitoBean
     PurchaseOrderCommandService purchaseOrderCommandService;
@@ -139,6 +152,122 @@ class PurchaseOrderControllerTest {
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
             assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().contains(field);
             verify(purchaseOrderCommandService, never()).createPurchaseOrder(any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 목록")
+    class Search {
+
+        MvcTestResult get(String query) {
+            return withToken(mvc.get().uri(URI + query)).exchange();
+        }
+
+        @Test
+        @DisplayName("반복한 status 파라미터를 목록으로 받는다")
+        void bindsRepeatedStatus() {
+            given(purchaseOrderService.getPurchaseOrders(any())).willReturn(PageResponse.from(new PageImpl<>(List.of())));
+
+            assertThat(get("?status=DRAFT&status=CONFIRMED")).hasStatus(HttpStatus.OK);
+
+            org.mockito.ArgumentCaptor<PurchaseOrderSearchRequest> captor =
+                    org.mockito.ArgumentCaptor.forClass(PurchaseOrderSearchRequest.class);
+            verify(purchaseOrderService).getPurchaseOrders(captor.capture());
+            assertThat(captor.getValue().status())
+                    .containsExactly(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.CONFIRMED);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @org.junit.jupiter.params.provider.ValueSource(strings = {"?status=SHIPPED", "?size=51", "?page=-1", "?size=0"})
+        @DisplayName("잘못된 파라미터는 400 INVALID_INPUT_VALUE")
+        void rejectsInvalidParameter(String query) {
+            MvcTestResult result = get(query);
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            verify(purchaseOrderService, never()).getPurchaseOrders(any());
+        }
+
+        @Test
+        @DisplayName("주문 요약 페이지를 반환한다")
+        void returnsPage() {
+            given(purchaseOrderService.getPurchaseOrders(any()))
+                    .willReturn(PageResponse.from(new PageImpl<>(List.of(SUMMARY), PageRequest.of(0, 1), 3)));
+
+            MvcTestResult result = get("");
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result).bodyJson().extractingPath("$.data.content[0].warehouseName").isEqualTo("본사 중앙창고");
+            assertThat(result).bodyJson().extractingPath("$.data.hasNext").isEqualTo(true);
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 KPI")
+    class Overview {
+
+        @Test
+        @DisplayName("상태별 건수를 반환한다")
+        void returnsCounts() {
+            given(purchaseOrderService.getOverview(any())).willReturn(new PurchaseOrderOverviewResponse(6, 2, 3, 1));
+
+            MvcTestResult result = withToken(mvc.get().uri(URI + "/overview?warehouseId=1")).exchange();
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result).bodyJson().extractingPath("$.data.totalCount").isEqualTo(6);
+            assertThat(result).bodyJson().extractingPath("$.data.overdueCount").isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("창고 ID가 양수가 아니면 400 INVALID_INPUT_VALUE")
+        void rejectsNonPositiveWarehouseId() {
+            MvcTestResult result = withToken(mvc.get().uri(URI + "/overview?warehouseId=0")).exchange();
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+        }
+    }
+
+    static final PurchaseOrderDetailResponse DETAIL = new PurchaseOrderDetailResponse(15L, "PO-2026-0001", 1L,
+            "VD-001", "대한모터부품", 1L, "WH-HQ-001", "본사 중앙창고", PurchaseOrderStatus.DRAFT,
+            LocalDate.of(2026, 12, 20), 1, 200L, 1_680_000L, false, Instant.parse("2026-12-03T00:00:00Z"),
+            Instant.parse("2026-12-03T00:00:00Z"), "12월 정기 발주", 1L, "박철수", ActorRole.HQ_STAFF,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            List.of(new PurchaseOrderLineResponse(1, "HMC-EN-00214", "엔진오일 필터", "EA", 200L, 8_400L, 1_680_000L,
+                    212L)),
+            false,
+            List.of(new PurchaseOrderHistoryResponse(1L, PurchaseOrderStatus.DRAFT, 1L, "박철수", ActorRole.HQ_STAFF,
+                    Instant.parse("2026-12-03T00:00:00Z"))));
+
+    @Nested
+    @DisplayName("구매 주문 상세")
+    class Detail {
+
+        @Test
+        @DisplayName("상세를 반환하고 이력에는 action, previousStatus가 없다")
+        void returnsDetail() {
+            given(purchaseOrderService.getPurchaseOrder(15L)).willReturn(DETAIL);
+
+            MvcTestResult result = withToken(mvc.get().uri(URI + "/15")).exchange();
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result).bodyJson().extractingPath("$.data.histories[0].newStatus").isEqualTo("DRAFT");
+            assertThat(result).bodyJson().extractingPath("$.data.stockUnavailable").isEqualTo(false);
+            assertThat(result).bodyJson().extractingPath("$.data.lines[0].currentQuantity").isEqualTo(212);
+            assertThat(result).bodyJson().extractingPath("$.data.canceledByName").isNull();
+            assertThat(result).bodyJson().extractingPath("$.data.histories[0]").asMap()
+                    .doesNotContainKeys("action", "previousStatus");
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @org.junit.jupiter.params.provider.ValueSource(strings = {"abc", "0", "-1"})
+        @DisplayName("주문 ID가 양수가 아니면 400 INVALID_INPUT_VALUE")
+        void rejectsInvalidId(String id) {
+            MvcTestResult result = withToken(mvc.get().uri(URI + "/" + id)).exchange();
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            verify(purchaseOrderService, never()).getPurchaseOrder(any());
         }
     }
 }

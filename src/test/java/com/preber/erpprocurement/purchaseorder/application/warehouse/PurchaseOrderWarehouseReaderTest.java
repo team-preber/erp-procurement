@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
@@ -11,6 +13,8 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryC
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -89,6 +93,19 @@ class PurchaseOrderWarehouseReaderTest {
 
         assertError(5L, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         assertError(6L, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("창고명 조회는 같은 창고를 한 번만 부르고 없는 창고는 결과에서 뺀다")
+    void readNamesSkipsMissingWarehouse() {
+        respond(HQ);
+        FeignException.NotFound notFound = notFound("{\"code\":\"WAREHOUSE_NOT_FOUND\"}");
+        given(inventoryClient.getWarehouse(2L)).willThrow(notFound);
+
+        Map<Long, String> names = warehouseReader.readNames(List.of(1L, 2L, 1L));
+
+        assertThat(names).containsExactlyEntriesOf(Map.of(1L, "본사 중앙창고"));
+        verify(inventoryClient, times(1)).getWarehouse(1L);
     }
 
     private void assertError(Long warehouseId, PurchaseOrderErrorCode errorCode) {

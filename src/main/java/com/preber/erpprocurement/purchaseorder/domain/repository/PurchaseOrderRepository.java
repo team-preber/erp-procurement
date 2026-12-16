@@ -7,13 +7,18 @@ import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrd
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
+public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long>, PurchaseOrderRepositoryCustom {
+
+    @EntityGraph(attributePaths = "vendor")
+    Optional<PurchaseOrder> findWithVendorById(Long purchaseOrderId);
 
     // 시퀀스 번호는 트랜잭션이 롤백돼도 되돌리지 않으므로 주문 번호에 빈 번호가 생길 수 있다.
     @Query(value = "SELECT nextval('purchase_order_number_seq')", nativeQuery = true)
