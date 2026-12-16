@@ -6,5 +6,5 @@ package com.preber.erpprocurement.purchaseorder.domain.repository;
  * @param lineCount   품목 라인 수
  * @param totalAmount 라인별 수량 x 주문 당시 단가의 합 (원화, VAT 별도)
  */
-public record PurchaseOrderLineTotal(Long purchaseOrderId, Long lineCount, Long totalAmount) {
+public record PurchaseOrderLineTotalQueryDto(Long purchaseOrderId, Long lineCount, Long totalAmount) {
 }

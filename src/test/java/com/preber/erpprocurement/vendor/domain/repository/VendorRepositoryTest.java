@@ -94,11 +94,11 @@ class VendorRepositoryTest {
         entityManager.clear();
     }
 
-    private List<VendorListRow> search(VendorSearchCondition condition) {
+    private List<VendorQueryDto> search(VendorSearchCondition condition) {
         return vendorRepository.search(condition, CODE_ASC, FIRST_PAGE).getContent();
     }
 
-    private static List<String> codesOf(List<VendorListRow> rows) {
+    private static List<String> codesOf(List<VendorQueryDto> rows) {
         return rows.stream().map(row -> row.vendor().getCode()).toList();
     }
 
@@ -109,11 +109,11 @@ class VendorRepositoryTest {
         @Test
         @DisplayName("조건이 없으면 모든 공급사를 조회하고 공급사마다 마지막 확정 시각을 계산한다")
         void searchesAllWithLastConfirmedAt() {
-            List<VendorListRow> rows = search(new VendorSearchCondition(null, null, null));
+            List<VendorQueryDto> rows = search(new VendorSearchCondition(null, null, null));
 
             Map<String, Instant> lastConfirmedAt = rows.stream()
                     .filter(row -> row.lastConfirmedAt() != null)
-                    .collect(Collectors.toMap(row -> row.vendor().getCode(), VendorListRow::lastConfirmedAt));
+                    .collect(Collectors.toMap(row -> row.vendor().getCode(), VendorQueryDto::lastConfirmedAt));
             assertThat(codesOf(rows)).containsExactly("VD-001", "VD-002", "VD-003", "VD-004");
             assertThat(lastConfirmedAt).containsExactlyInAnyOrderEntriesOf(Map.of("VD-001", MAY_23, "VD-002", MAY_22));
         }
@@ -138,7 +138,7 @@ class VendorRepositoryTest {
         @Test
         @DisplayName("담당 분류로 거르고, 주문이 여러 건이어도 공급사는 한 번만 나온다")
         void filtersByCategoryWithoutDuplicates() {
-            Page<VendorListRow> page = vendorRepository.search(
+            Page<VendorQueryDto> page = vendorRepository.search(
                     new VendorSearchCondition(null, ELECTRIC, null), CODE_ASC, FIRST_PAGE);
 
             assertThat(codesOf(page.getContent())).containsExactly("VD-001", "VD-002");
@@ -156,7 +156,7 @@ class VendorRepositoryTest {
         @Test
         @DisplayName("페이지 크기만큼 자르고 전체 건수는 조건에 맞는 공급사 수다")
         void pagesWithTotalCount() {
-            Page<VendorListRow> page = vendorRepository.search(
+            Page<VendorQueryDto> page = vendorRepository.search(
                     new VendorSearchCondition(null, null, null), CODE_ASC, PageRequest.of(1, 3));
 
             assertThat(codesOf(page.getContent())).containsExactly("VD-004");
@@ -184,7 +184,7 @@ class VendorRepositoryTest {
         @Test
         @DisplayName("조건에 맞는 공급사가 없으면 빈 페이지이고 전체 건수는 0이다")
         void returnsEmptyPage() {
-            Page<VendorListRow> page = vendorRepository.search(
+            Page<VendorQueryDto> page = vendorRepository.search(
                     new VendorSearchCondition("동방", ELECTRIC, true), CODE_ASC, FIRST_PAGE);
 
             assertThat(page.getContent()).isEmpty();
@@ -245,7 +245,7 @@ class VendorRepositoryTest {
         @MethodSource("sortFieldsAndDirections")
         @DisplayName("허용 필드와 방향으로 정렬하고 동률은 ID 오름차순, 확정 시각이 없으면 항상 마지막이다")
         void sortsByFieldAndDirection(VendorSortField field, Sort.Direction direction) {
-            List<VendorListRow> rows = vendorRepository.search(
+            List<VendorQueryDto> rows = vendorRepository.search(
                     new VendorSearchCondition(null, null, null), new SortSpec<>(field, direction), FIRST_PAGE)
                     .getContent();
 
@@ -256,11 +256,11 @@ class VendorRepositoryTest {
                             .thenComparing(row -> row.vendor().getId()));
         }
 
-        private static Comparator<VendorListRow> comparatorOf(VendorSortField field, Sort.Direction direction) {
+        private static Comparator<VendorQueryDto> comparatorOf(VendorSortField field, Sort.Direction direction) {
             return switch (field) {
                 case CODE -> directed(Comparator.comparing(row -> row.vendor().getCode()), direction);
                 case NAME -> directed(Comparator.comparing(row -> row.vendor().getName()), direction);
-                case LAST_CONFIRMED_AT -> Comparator.comparing(VendorListRow::lastConfirmedAt,
+                case LAST_CONFIRMED_AT -> Comparator.comparing(VendorQueryDto::lastConfirmedAt,
                         Comparator.nullsLast(directed(Comparator.<Instant>naturalOrder(), direction)));
             };
         }

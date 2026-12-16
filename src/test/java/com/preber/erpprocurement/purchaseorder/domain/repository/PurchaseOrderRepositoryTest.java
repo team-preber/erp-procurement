@@ -148,10 +148,10 @@ class PurchaseOrderRepositoryTest {
         void countsByStatus() {
             assertThat(purchaseOrderRepository.countByStatusForVendor(vendor.getId()))
                     .containsExactlyInAnyOrder(
-                            new PurchaseOrderStatusCount(PurchaseOrderStatus.DRAFT, 1L),
-                            new PurchaseOrderStatusCount(PurchaseOrderStatus.CONFIRMED, 1L),
-                            new PurchaseOrderStatusCount(PurchaseOrderStatus.RECEIVED, 1L),
-                            new PurchaseOrderStatusCount(PurchaseOrderStatus.CANCELED, 1L));
+                            new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.DRAFT, 1L),
+                            new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.CONFIRMED, 1L),
+                            new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.RECEIVED, 1L),
+                            new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.CANCELED, 1L));
         }
 
         @Test
@@ -197,8 +197,8 @@ class PurchaseOrderRepositoryTest {
             assertThat(purchaseOrderRepository.sumLinesByPurchaseOrderIds(
                     List.of(draftOrder.getId(), confirmedOrder.getId())))
                     .containsExactlyInAnyOrder(
-                            new PurchaseOrderLineTotal(draftOrder.getId(), 1L, 10_000L),
-                            new PurchaseOrderLineTotal(confirmedOrder.getId(), 2L, 1_030_000L));
+                            new PurchaseOrderLineTotalQueryDto(draftOrder.getId(), 1L, 10_000L),
+                            new PurchaseOrderLineTotalQueryDto(confirmedOrder.getId(), 2L, 1_030_000L));
         }
 
         @Test
@@ -208,8 +208,8 @@ class PurchaseOrderRepositoryTest {
                     List.of(draftOrder.getId(), confirmedOrder.getId(), receivedOrder.getId()),
                     PurchaseOrderStatus.DRAFT))
                     .containsExactlyInAnyOrder(
-                            new PurchaseOrderActorName(draftOrder.getId(), "박철수"),
-                            new PurchaseOrderActorName(confirmedOrder.getId(), "이영희"));
+                            new PurchaseOrderActorNameQueryDto(draftOrder.getId(), "박철수"),
+                            new PurchaseOrderActorNameQueryDto(confirmedOrder.getId(), "이영희"));
         }
     }
 }

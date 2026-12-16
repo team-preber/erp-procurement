@@ -6,7 +6,6 @@ import static com.preber.erpprocurement.vendor.domain.model.QVendorCategory.vend
 
 import com.preber.erpcommon.web.request.SortSpec;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
-import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -30,12 +29,12 @@ public class VendorRepositoryImpl implements VendorRepositoryCustom {
 
     // 공급사마다 구매 주문을 왼쪽 조인해 최근 확정 시각을 집계한다. 공급사 id로 묶으므로 공급사 컬럼은 그대로 고를 수 있다.
     @Override
-    public Page<VendorListRow> search(VendorSearchCondition condition, SortSpec<VendorSortField> sort,
-                                      Pageable pageable) {
+    public Page<VendorQueryDto> search(VendorSearchCondition condition, SortSpec<VendorSortField> sort,
+                                       Pageable pageable) {
         BooleanExpression[] where = conditionsOf(condition);
 
-        List<VendorListRow> content = queryFactory
-                .select(vendor, lastConfirmedAt)
+        List<VendorQueryDto> content = queryFactory
+                .select(new QVendorQueryDto(vendor, lastConfirmedAt))
                 .from(vendor)
                 .leftJoin(purchaseOrder).on(purchaseOrder.vendor.eq(vendor))
                 .where(where)
@@ -43,10 +42,7 @@ public class VendorRepositoryImpl implements VendorRepositoryCustom {
                 .orderBy(orderOf(sort))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
-                .fetch()
-                .stream()
-                .map(VendorRepositoryImpl::toRow)
-                .toList();
+                .fetch();
 
         JPAQuery<Long> countQuery = queryFactory
                 .select(vendor.count())
@@ -62,10 +58,6 @@ public class VendorRepositoryImpl implements VendorRepositoryCustom {
                 .where(nameOrCodeContains(keyword), activeEq(active))
                 .orderBy(vendor.name.asc(), vendor.id.asc())
                 .fetch();
-    }
-
-    private static VendorListRow toRow(Tuple tuple) {
-        return new VendorListRow(tuple.get(vendor), tuple.get(lastConfirmedAt));
     }
 
     private BooleanExpression[] conditionsOf(VendorSearchCondition condition) {
