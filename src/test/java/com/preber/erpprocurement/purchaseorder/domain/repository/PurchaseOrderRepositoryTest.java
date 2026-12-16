@@ -215,4 +215,18 @@ class PurchaseOrderRepositoryTest {
                             new PurchaseOrderActorNameQueryDto(confirmedOrder.getId(), "이영희"));
         }
     }
+
+    @Nested
+    @DisplayName("주문 번호")
+    class OrderLookups {
+
+        @Test
+        @DisplayName("주문 번호 시퀀스는 호출할 때마다 1씩 늘어난다")
+        void incrementsOrderNumberSequence() {
+            long first = purchaseOrderRepository.nextOrderNumberSequence();
+            long second = purchaseOrderRepository.nextOrderNumberSequence();
+
+            assertThat(second).isEqualTo(first + 1);
+        }
+    }
 }

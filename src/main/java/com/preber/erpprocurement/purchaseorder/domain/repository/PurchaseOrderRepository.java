@@ -15,6 +15,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
 
+    // 시퀀스 번호는 트랜잭션이 롤백돼도 되돌리지 않으므로 주문 번호에 빈 번호가 생길 수 있다.
+    @Query(value = "SELECT nextval('purchase_order_number_seq')", nativeQuery = true)
+    long nextOrderNumberSequence();
+
     boolean existsByWarehouseIdAndStatusIn(Long warehouseId, Collection<PurchaseOrderStatus> statuses);
 
     // 확정 이력이 있는 주문이 없으면 null

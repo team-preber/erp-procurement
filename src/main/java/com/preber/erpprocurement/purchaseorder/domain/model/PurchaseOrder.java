@@ -111,6 +111,7 @@ public class PurchaseOrder extends BaseTimeEntity {
     public PurchaseOrderLine addLine(Long itemId, String itemSku, String itemName, String unit,
                                      long quantity, long unitPrice) {
         validateStatus(PurchaseOrderStatus.DRAFT);
+        validateAmount(quantity, unitPrice);
         PurchaseOrderLine line = PurchaseOrderLine.builder()
                 .purchaseOrder(this)
                 .lineNumber(lines.size() + 1)
@@ -150,6 +151,35 @@ public class PurchaseOrder extends BaseTimeEntity {
         this.canceledByUserId = userId;
         this.cancelReason = cancelReason;
         this.canceledAt = canceledAt;
+    }
+
+    public int lineCount() {
+        return lines.size();
+    }
+
+    // 등록 때 넘침을 검사했으므로 다시 검사하지 않는다. VAT 별도.
+    public long totalAmount() {
+        return lines.stream().mapToLong(line -> line.getQuantity() * line.getUnitPrice()).sum();
+    }
+
+    // 단위가 섞이면 수량을 더할 수 없으므로 null이다.
+    public Long totalQuantity() {
+        if (lines.stream().map(PurchaseOrderLine::getUnit).distinct().count() != 1) {
+            return null;
+        }
+        return lines.stream().mapToLong(PurchaseOrderLine::getQuantity).sum();
+    }
+
+    public boolean isOverdue(LocalDate today) {
+        return status == PurchaseOrderStatus.CONFIRMED && expectedArrivalDate.isBefore(today);
+    }
+
+    private void validateAmount(long quantity, long unitPrice) {
+        try {
+            Math.addExact(totalAmount(), Math.multiplyExact(quantity, unitPrice));
+        } catch (ArithmeticException exception) {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_AMOUNT_OVERFLOW);
+        }
     }
 
     private void validateStatus(PurchaseOrderStatus expected) {
