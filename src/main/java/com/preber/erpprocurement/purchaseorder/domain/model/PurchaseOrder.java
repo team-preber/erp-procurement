@@ -112,6 +112,7 @@ public class PurchaseOrder extends BaseTimeEntity {
                                      long quantity, long unitPrice) {
         validateStatus(PurchaseOrderStatus.DRAFT);
         validateAmount(quantity, unitPrice);
+        validateQuantity(quantity);
         PurchaseOrderLine line = PurchaseOrderLine.builder()
                 .purchaseOrder(this)
                 .lineNumber(lines.size() + 1)
@@ -184,6 +185,16 @@ public class PurchaseOrder extends BaseTimeEntity {
             Math.addExact(totalAmount(), Math.multiplyExact(quantity, unitPrice));
         } catch (ArithmeticException exception) {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_AMOUNT_OVERFLOW);
+        }
+    }
+
+    // 목록과 상세는 같은 단위 라인의 수량을 long으로 더한다. 단가 0인 라인은 금액 검사를 통과하므로
+    // 단위와 관계없이 전체 수량 합계가 long 범위 안인지 따로 검사한다.
+    private void validateQuantity(long quantity) {
+        try {
+            Math.addExact(lines.stream().mapToLong(PurchaseOrderLine::getQuantity).sum(), quantity);
+        } catch (ArithmeticException exception) {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_QUANTITY_OVERFLOW);
         }
     }
 

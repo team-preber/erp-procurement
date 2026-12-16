@@ -143,6 +143,7 @@ public class PurchaseOrderController {
                     - DUPLICATE_LINE_ITEM: 같은 부품 라인 중복
                     - EXPECTED_ARRIVAL_DATE_OUT_OF_RANGE: 입고 예정일이 서울 기준 오늘부터 1년 후까지가 아님
                     - PURCHASE_ORDER_AMOUNT_OVERFLOW: 주문 금액이 처리 범위를 넘음
+                    - PURCHASE_ORDER_QUANTITY_OVERFLOW: 주문 수량 합계가 처리 범위를 넘음
                     """
     )
     @ApiResponse(

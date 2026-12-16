@@ -71,6 +71,18 @@ class PurchaseOrderTest {
         assertThat(order.getLines()).hasSize(1);
     }
 
+    @Test
+    @DisplayName("단가가 0이어도 수량 합계가 long 범위를 넘으면 PURCHASE_ORDER_QUANTITY_OVERFLOW")
+    void rejectsTotalQuantityOverflow() {
+        PurchaseOrder order = newOrder();
+        order.addLine(1L, "S1", "N1", "EA", Long.MAX_VALUE, 0);
+
+        assertThatThrownBy(() -> order.addLine(2L, "S2", "N2", "EA", 1, 0))
+                .isInstanceOf(PurchaseOrderException.class)
+                .extracting("errorCode").isEqualTo(PurchaseOrderErrorCode.PURCHASE_ORDER_QUANTITY_OVERFLOW);
+        assertThat(order.getLines()).hasSize(1);
+    }
+
     static Stream<Arguments> overdueCases() {
         return Stream.of(
                 Arguments.of(PurchaseOrderStatus.CONFIRMED, LocalDate.of(2026, 12, 14), true),
