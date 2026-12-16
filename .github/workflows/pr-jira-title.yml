@@ -10,4 +10,4 @@ permissions:
 jobs:
   update-title:
     if: github.event.action == 'opened' || github.event.changes.title != null
-    uses: team-preber/erp-workflows/.github/workflows/pr-jira-title.yml@main
+    uses: team-preber/erp-infra/.github/workflows/pr-jira-title.yml@dev
