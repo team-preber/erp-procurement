@@ -17,7 +17,7 @@ public record PurchaseOrderSearchRequest(
 
         @Schema(description = """
                 주문 상태 (반복 지정 가능, DRAFT, CONFIRMED, RECEIVED, CANCELED). \
-                생략하면 DRAFT, CONFIRMED, RECEIVED이고 주문 번호만 지정하면 상태 조건 없음""",
+                생략하면 DRAFT, CONFIRMED, RECEIVED이고 주문 번호를 지정하면 상태 조건 없음""",
                 example = "[\"DRAFT\", \"CONFIRMED\"]")
         List<PurchaseOrderStatus> status,
 
@@ -25,7 +25,7 @@ public record PurchaseOrderSearchRequest(
         @Positive(message = "공급사 ID는 양수여야 합니다.")
         Long vendorId,
 
-        @Schema(description = "주문 번호 (정확히 일치. 단독으로 지정하면 기간과 상태 기본값을 적용하지 않음)", example = "PO-2026-0001")
+        @Schema(description = "주문 번호 (정확히 일치. 지정하면 다른 조건과 함께여도 생략한 기간과 상태에 기본값을 적용하지 않음)", example = "PO-2026-0001")
         @Size(max = 50, message = "주문 번호는 50자 이하여야 합니다.")
         String orderNumber,
 
