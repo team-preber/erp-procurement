@@ -6,11 +6,11 @@ import com.preber.erpcommon.web.request.SortSpec;
 import com.preber.erpcommon.web.response.PageResponse;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
-import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderActorName;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderActorNameQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHistoryRepository;
-import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotal;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotalQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
-import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderStatusCount;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderStatusCountQueryDto;
 import com.preber.erpprocurement.vendor.api.dto.request.VendorCreateRequest;
 import com.preber.erpprocurement.vendor.api.dto.request.VendorPurchaseOrderSearchRequest;
 import com.preber.erpprocurement.vendor.api.dto.request.VendorSearchRequest;
@@ -28,7 +28,7 @@ import com.preber.erpprocurement.vendor.application.warehouse.WarehouseNameReade
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.model.VendorCategory;
 import com.preber.erpprocurement.vendor.domain.repository.VendorCategoryRepository;
-import com.preber.erpprocurement.vendor.domain.repository.VendorListRow;
+import com.preber.erpprocurement.vendor.domain.repository.VendorQueryDto;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
 import com.preber.erpprocurement.vendor.domain.repository.VendorSearchCondition;
 import com.preber.erpprocurement.vendor.domain.repository.VendorSortField;
@@ -76,7 +76,7 @@ public class VendorService {
         VendorSearchCondition condition = new VendorSearchCondition(
                 request.keyword(), request.categoryId(), request.active());
 
-        Page<VendorListRow> rows = vendorRepository.search(condition, sort, page);
+        Page<VendorQueryDto> rows = vendorRepository.search(condition, sort, page);
 
         // 여러 공급사의 ID를 모아서 한 번에 조회
         Map<Long, List<VendorCategoryResponse>> categoriesByVendor =
@@ -94,7 +94,7 @@ public class VendorService {
         Vendor vendor = findVendor(vendorId);
         Map<PurchaseOrderStatus, Long> countsByStatus = purchaseOrderRepository.countByStatusForVendor(vendorId)
                 .stream()
-                .collect(Collectors.toMap(PurchaseOrderStatusCount::status, PurchaseOrderStatusCount::count));
+                .collect(Collectors.toMap(PurchaseOrderStatusCountQueryDto::status, PurchaseOrderStatusCountQueryDto::count));
         VendorTransactionSummaryResponse summary = VendorTransactionSummaryResponse.of(
                 countsByStatus,
                 purchaseOrderRepository.sumAmountByVendorAndStatusIn(vendorId, TRANSACTION_STATUSES),
@@ -163,13 +163,13 @@ public class VendorService {
                 vendorId, statuses, PageRequestFactory.of(request.page(), request.size()));
 
         List<Long> purchaseOrderIds = purchaseOrders.map(PurchaseOrder::getId).getContent();
-        Map<Long, PurchaseOrderLineTotal> lineTotals = lineTotalsOf(purchaseOrderIds);
+        Map<Long, PurchaseOrderLineTotalQueryDto> lineTotals = lineTotalsOf(purchaseOrderIds);
         Map<Long, String> creatorNames = creatorNamesOf(purchaseOrderIds);
         Map<Long, String> warehouseNames = warehouseNameReader.readNames(
                 purchaseOrders.map(PurchaseOrder::getWarehouseId).getContent());
 
         return PageResponse.from(purchaseOrders.map(purchaseOrder -> {
-            PurchaseOrderLineTotal lineTotal = lineTotals.get(purchaseOrder.getId());
+            PurchaseOrderLineTotalQueryDto lineTotal = lineTotals.get(purchaseOrder.getId());
             return VendorPurchaseOrderResponse.of(
                     purchaseOrder,
                     warehouseNames.get(purchaseOrder.getWarehouseId()),
@@ -259,12 +259,12 @@ public class VendorService {
                 .toList();
     }
 
-    private Map<Long, PurchaseOrderLineTotal> lineTotalsOf(Collection<Long> purchaseOrderIds) {
+    private Map<Long, PurchaseOrderLineTotalQueryDto> lineTotalsOf(Collection<Long> purchaseOrderIds) {
         if (purchaseOrderIds.isEmpty()) {
             return Map.of();
         }
         return purchaseOrderRepository.sumLinesByPurchaseOrderIds(purchaseOrderIds).stream()
-                .collect(Collectors.toMap(PurchaseOrderLineTotal::purchaseOrderId, Function.identity()));
+                .collect(Collectors.toMap(PurchaseOrderLineTotalQueryDto::purchaseOrderId, Function.identity()));
     }
 
     private Map<Long, String> creatorNamesOf(Collection<Long> purchaseOrderIds) {
@@ -274,8 +274,8 @@ public class VendorService {
         return purchaseOrderHistoryRepository
                 .findActorNamesByNewStatus(purchaseOrderIds, PurchaseOrderStatus.DRAFT)
                 .stream()
-                .collect(Collectors.toMap(PurchaseOrderActorName::purchaseOrderId,
-                        PurchaseOrderActorName::actorName, (first, second) -> first));
+                .collect(Collectors.toMap(PurchaseOrderActorNameQueryDto::purchaseOrderId,
+                        PurchaseOrderActorNameQueryDto::actorName, (first, second) -> first));
     }
 
     // 최소 3자리로 0을 채우고 999 다음은 자리수를 늘린다(VD-001, VD-1000). 자르지 않는다.

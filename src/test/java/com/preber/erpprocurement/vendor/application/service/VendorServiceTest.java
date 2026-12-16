@@ -20,11 +20,11 @@ import com.preber.erpcommon.web.response.PageResponse;
 import com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
-import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderActorName;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderActorNameQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHistoryRepository;
-import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotal;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotalQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
-import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderStatusCount;
+import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderStatusCountQueryDto;
 import com.preber.erpprocurement.vendor.api.dto.request.VendorCreateRequest;
 import com.preber.erpprocurement.vendor.api.dto.request.VendorPurchaseOrderSearchRequest;
 import com.preber.erpprocurement.vendor.api.dto.request.VendorSearchRequest;
@@ -43,7 +43,7 @@ import com.preber.erpprocurement.vendor.domain.model.PaymentTerms;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.model.VendorCategory;
 import com.preber.erpprocurement.vendor.domain.repository.VendorCategoryRepository;
-import com.preber.erpprocurement.vendor.domain.repository.VendorListRow;
+import com.preber.erpprocurement.vendor.domain.repository.VendorQueryDto;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
 import com.preber.erpprocurement.vendor.domain.repository.VendorSearchCondition;
 import com.preber.erpprocurement.vendor.domain.repository.VendorSortField;
@@ -133,7 +133,7 @@ class VendorServiceTest {
         @DisplayName("검색 조건, 정렬, 페이지를 Repository에 넘기고 담당 분류를 ID 순서로 이름과 함께 담는다")
         void searchesAndAttachesCategories() {
             given(vendorRepository.search(any(), any(), any()))
-                    .willReturn(new PageImpl<>(List.of(new VendorListRow(dongbang, MAY_23)), PageRequest.of(1, 20), 21));
+                    .willReturn(new PageImpl<>(List.of(new VendorQueryDto(dongbang, MAY_23)), PageRequest.of(1, 20), 21));
             givenCategories(dongbang, List.of(30L, 20L), new CategoryNames(Map.of(20L, "전장", 30L, "점화")));
 
             PageResponse<VendorResponse> response = vendorService.getVendors(
@@ -222,9 +222,9 @@ class VendorServiceTest {
         void buildsSummary() {
             given(vendorRepository.findById(4L)).willReturn(Optional.of(dongbang));
             given(purchaseOrderRepository.countByStatusForVendor(4L)).willReturn(List.of(
-                    new PurchaseOrderStatusCount(PurchaseOrderStatus.DRAFT, 1L),
-                    new PurchaseOrderStatusCount(PurchaseOrderStatus.CONFIRMED, 2L),
-                    new PurchaseOrderStatusCount(PurchaseOrderStatus.CANCELED, 3L)));
+                    new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.DRAFT, 1L),
+                    new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.CONFIRMED, 2L),
+                    new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.CANCELED, 3L)));
             given(purchaseOrderRepository.sumAmountByVendorAndStatusIn(4L,
                     EnumSet.of(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVED))).willReturn(3_964_000L);
             given(purchaseOrderRepository.findLastConfirmedAtByVendorId(4L)).willReturn(MAY_23);
@@ -439,10 +439,10 @@ class VendorServiceTest {
             given(purchaseOrderRepository.findByVendorAndStatusIn(eq(4L), any(), any()))
                     .willReturn(new PageImpl<>(List.of(withLines, withoutLines), PageRequest.of(0, 10), 2));
             given(purchaseOrderRepository.sumLinesByPurchaseOrderIds(List.of(7L, 4L)))
-                    .willReturn(List.of(new PurchaseOrderLineTotal(7L, 2L, 2_374_000L)));
+                    .willReturn(List.of(new PurchaseOrderLineTotalQueryDto(7L, 2L, 2_374_000L)));
             given(purchaseOrderHistoryRepository.findActorNamesByNewStatus(
                     List.of(7L, 4L), PurchaseOrderStatus.DRAFT))
-                    .willReturn(List.of(new PurchaseOrderActorName(7L, "박철수")));
+                    .willReturn(List.of(new PurchaseOrderActorNameQueryDto(7L, "박철수")));
             given(warehouseNameReader.readNames(List.of(1L, 2L))).willReturn(Map.of(1L, "대구 창고"));
 
             PageResponse<VendorPurchaseOrderResponse> response = vendorService.getVendorPurchaseOrders(

@@ -21,12 +21,12 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
 
     // 주문이 없는 상태는 결과에 없다.
     @Query("""
-            SELECT new com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderStatusCount(po.status, COUNT(po))
+            SELECT po.status, COUNT(po)
             FROM PurchaseOrder po
             WHERE po.vendor.id = :vendorId
             GROUP BY po.status
             """)
-    List<PurchaseOrderStatusCount> countByStatusForVendor(@Param("vendorId") Long vendorId);
+    List<PurchaseOrderStatusCountQueryDto> countByStatusForVendor(@Param("vendorId") Long vendorId);
 
     // 주문 당시 단가 스냅샷으로 합산한다. 부분 입고가 없으므로 CONFIRMED도 주문 전체 금액이다.
     @Query("""
@@ -54,11 +54,10 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
 
     // 라인이 없는 주문은 결과에 없다.
     @Query("""
-            SELECT new com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderLineTotal(
-                line.purchaseOrder.id, COUNT(line), SUM(line.quantity * line.unitPrice))
+            SELECT line.purchaseOrder.id, COUNT(line), SUM(line.quantity * line.unitPrice)
             FROM PurchaseOrderLine line
             WHERE line.purchaseOrder.id IN :purchaseOrderIds
             GROUP BY line.purchaseOrder.id
             """)
-    List<PurchaseOrderLineTotal> sumLinesByPurchaseOrderIds(@Param("purchaseOrderIds") Collection<Long> purchaseOrderIds);
+    List<PurchaseOrderLineTotalQueryDto> sumLinesByPurchaseOrderIds(@Param("purchaseOrderIds") Collection<Long> purchaseOrderIds);
 }
