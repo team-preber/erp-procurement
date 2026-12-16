@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderLineCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
@@ -17,6 +18,7 @@ import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.application.actor.ActorReader;
 import com.preber.erpprocurement.purchaseorder.application.history.PurchaseOrderHistoryRecorder;
 import com.preber.erpprocurement.purchaseorder.application.item.PurchaseOrderItemReader;
+import com.preber.erpprocurement.purchaseorder.application.receipt.InventoryReceiptReader;
 import com.preber.erpprocurement.purchaseorder.application.warehouse.PurchaseOrderWarehouseReader;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
@@ -25,6 +27,7 @@ import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderLine;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHistoryRepository;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderStateQueryDto;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
@@ -69,6 +72,7 @@ class PurchaseOrderCommandServiceTest {
     @Mock ActorReader actorReader;
     @Mock PurchaseOrderItemReader itemReader;
     @Mock PurchaseOrderWarehouseReader warehouseReader;
+    @Mock InventoryReceiptReader receiptReader;
 
     PurchaseOrderCommandService service;
     Vendor vendor;
@@ -78,7 +82,7 @@ class PurchaseOrderCommandServiceTest {
     void setUp() {
         service = new PurchaseOrderCommandService(purchaseOrderRepository, vendorRepository,
                 new PurchaseOrderHistoryRecorder(purchaseOrderHistoryRepository), actorReader, itemReader,
-                warehouseReader, Clock.fixed(NOW, ZoneOffset.UTC));
+                warehouseReader, receiptReader, Clock.fixed(NOW, ZoneOffset.UTC));
         vendor = VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품");
         given(purchaseOrderHistoryRepository.save(any())).willAnswer(invocation -> {
             savedHistories.add(invocation.getArgument(0));
@@ -211,6 +215,250 @@ class PurchaseOrderCommandServiceTest {
 
         void assertError(PurchaseOrderCreateRequest request, PurchaseOrderErrorCode errorCode) {
             assertThatThrownBy(() -> service.createPurchaseOrder(request, USER))
+                    .isInstanceOf(PurchaseOrderException.class)
+                    .extracting("errorCode").isEqualTo(errorCode);
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 확정")
+    class Confirm {
+
+        PurchaseOrder order;
+
+        @BeforeEach
+        void setUpDraft() {
+            order = draftWithLine(TODAY.plusDays(5));
+            stubOrder(order);
+            given(purchaseOrderRepository.findItemIdsByPurchaseOrderId(15L)).willReturn(List.of(214L));
+            given(warehouseReader.readActiveHqWarehouse(1L)).willReturn(HQ);
+            given(itemReader.readActiveItems(anyCollection())).willReturn(Map.of(214L, FILTER));
+        }
+
+        // 잠그기 전 확인용 조회와 잠금 조회가 같은 주문을 보도록 맞춘다.
+        void stubOrder(PurchaseOrder target) {
+            given(purchaseOrderRepository.findStateById(15L)).willReturn(
+                    Optional.of(new PurchaseOrderStateQueryDto(target.getStatus(), target.getWarehouseId())));
+            given(purchaseOrderRepository.findByIdForUpdate(15L)).willReturn(Optional.of(target));
+        }
+
+        PurchaseOrder draftWithLine(LocalDate expectedArrivalDate) {
+            PurchaseOrder draft = PurchaseOrder.builder().vendor(vendor).warehouseId(1L).warehouseCode("WH-HQ-001")
+                    .orderNumber("PO-2026-0015").expectedArrivalDate(expectedArrivalDate).createdByUserId(9L).build();
+            draft.addLine(214L, "HMC-EN-00214", "엔진오일 필터", "EA", 200, 8_400);
+            return draft;
+        }
+
+        @Test
+        @DisplayName("DRAFT 주문을 확정하고 확정 이력을 남긴다")
+        void confirmsDraft() {
+            PurchaseOrderSummaryResponse response = service.confirmPurchaseOrder(15L, USER);
+
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+            assertThat(order.getConfirmedByUserId()).isEqualTo(1L);
+            assertThat(order.getConfirmedAt()).isEqualTo(NOW);
+            assertThat(savedHistories).singleElement().satisfies(history -> {
+                assertThat(history.getPreviousStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
+                assertThat(history.getNewStatus()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+                assertThat(history.getActorName()).isEqualTo("박철수");
+            });
+            assertThat(response.status()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+            assertThat(response.warehouseName()).isEqualTo("본사 중앙창고");
+            verify(itemReader).readActiveItems(List.of(214L));
+        }
+
+        @Test
+        @DisplayName("DRAFT가 아니면 원격 검증 없이 PURCHASE_ORDER_INVALID_STATUS")
+        void rejectsNonDraft() {
+            order.confirm(2L, NOW);
+            stubOrder(order);
+
+            assertError(PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+            verifyNoInteractions(itemReader);
+            verify(purchaseOrderRepository, never()).findByIdForUpdate(any());
+        }
+
+        @Test
+        @DisplayName("검증 중에 취소되면 잠근 뒤 다시 확인해 PURCHASE_ORDER_INVALID_STATUS")
+        void rejectsWhenCanceledWhileValidating() {
+            given(purchaseOrderRepository.findByIdForUpdate(15L)).willAnswer(invocation -> {
+                order.cancel(2L, "공급사 사정", NOW);
+                return Optional.of(order);
+            });
+
+            assertError(PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+            assertThat(savedHistories).isEmpty();
+        }
+
+        @Test
+        @DisplayName("거래 중단 공급사면 VENDOR_INACTIVE")
+        void rejectsInactiveVendor() {
+            vendor.changeActive(false);
+
+            assertError(PurchaseOrderErrorCode.VENDOR_INACTIVE);
+        }
+
+        @Test
+        @DisplayName("예정일이 서울 기준 오늘보다 이전이면 EXPECTED_ARRIVAL_DATE_PASSED, 오늘이면 확정한다")
+        void rejectsExpectedArrivalDateBeforeTodayInSeoul() {
+            order = draftWithLine(LocalDate.of(2026, 12, 14));
+            stubOrder(order);
+            assertError(PurchaseOrderErrorCode.EXPECTED_ARRIVAL_DATE_PASSED);
+
+            order = draftWithLine(TODAY);
+            stubOrder(order);
+            service.confirmPurchaseOrder(15L, USER);
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("비활성 부품이 있으면 잠그지 않고 ITEM_INACTIVE")
+        void propagatesInactiveItem() {
+            given(itemReader.readActiveItems(anyCollection()))
+                    .willThrow(new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_INACTIVE));
+
+            assertError(PurchaseOrderErrorCode.ITEM_INACTIVE);
+            verify(purchaseOrderRepository, never()).findByIdForUpdate(any());
+        }
+
+        @Test
+        @DisplayName("주문이 없으면 PURCHASE_ORDER_NOT_FOUND")
+        void rejectsMissingOrder() {
+            given(purchaseOrderRepository.findStateById(15L)).willReturn(Optional.empty());
+
+            assertError(PurchaseOrderErrorCode.PURCHASE_ORDER_NOT_FOUND);
+        }
+
+        void assertError(PurchaseOrderErrorCode errorCode) {
+            assertThatThrownBy(() -> service.confirmPurchaseOrder(15L, USER))
+                    .isInstanceOf(PurchaseOrderException.class)
+                    .extracting("errorCode").isEqualTo(errorCode);
+        }
+    }
+
+    @Nested
+    @DisplayName("구매 주문 취소")
+    class Cancel {
+
+        static final PurchaseOrderCancelRequest REQUEST = new PurchaseOrderCancelRequest("공급사 사정");
+
+        PurchaseOrder order;
+
+        @BeforeEach
+        void setUpDraft() {
+            order = PurchaseOrder.builder().vendor(vendor).warehouseId(1L).warehouseCode("WH-HQ-001")
+                    .orderNumber("PO-2026-0015").expectedArrivalDate(TODAY.plusDays(5)).createdByUserId(9L).build();
+            order.addLine(214L, "HMC-EN-00214", "엔진오일 필터", "EA", 200, 8_400);
+            given(purchaseOrderRepository.findByIdForUpdate(15L)).willReturn(Optional.of(order));
+            given(warehouseReader.readNames(List.of(1L))).willReturn(Map.of(1L, "본사 중앙창고"));
+        }
+
+        @Test
+        @DisplayName("DRAFT 주문은 재고 확인 없이 취소하고 이력을 남긴다")
+        void cancelsDraftWithoutInventoryCheck() {
+            PurchaseOrderSummaryResponse response = service.cancelPurchaseOrder(15L, REQUEST, USER);
+
+            verify(receiptReader, never()).hasReceipt(any());
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            assertThat(order.getCancelReason()).isEqualTo("공급사 사정");
+            assertThat(order.getCanceledByUserId()).isEqualTo(1L);
+            assertThat(order.getCanceledAt()).isEqualTo(NOW);
+            assertThat(order.getLines()).hasSize(1);
+            assertThat(savedHistories).singleElement().satisfies(history -> {
+                assertThat(history.getPreviousStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
+                assertThat(history.getNewStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            });
+            assertThat(response.status()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            assertThat(response.warehouseName()).isEqualTo("본사 중앙창고");
+        }
+
+        @Test
+        @DisplayName("창고명을 읽지 못해도 취소는 그대로 처리하고 창고명만 비운다")
+        void cancelsEvenWhenWarehouseNameUnavailable() {
+            given(warehouseReader.readNames(List.of(1L)))
+                    .willThrow(new PurchaseOrderException(PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE));
+
+            PurchaseOrderSummaryResponse response = service.cancelPurchaseOrder(15L, REQUEST, USER);
+
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            assertThat(response.status()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            assertThat(response.warehouseName()).isNull();
+        }
+
+        @Test
+        @DisplayName("확정 주문은 재고에 입고가 없으면 취소한다")
+        void cancelsConfirmedWhenNoReceipt() {
+            order.confirm(2L, NOW);
+            given(receiptReader.hasReceipt(15L)).willReturn(false);
+
+            service.cancelPurchaseOrder(15L, REQUEST, USER);
+
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            assertThat(savedHistories).singleElement()
+                    .extracting(PurchaseOrderHistory::getPreviousStatus).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("확정 주문의 입고가 재고에 반영돼 있으면 PURCHASE_ORDER_ALREADY_RECEIVED")
+        void rejectsConfirmedWhenReceiptExists() {
+            order.confirm(2L, NOW);
+            given(receiptReader.hasReceipt(15L)).willReturn(true);
+
+            assertError(REQUEST, PurchaseOrderErrorCode.PURCHASE_ORDER_ALREADY_RECEIVED);
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+            assertThat(savedHistories).isEmpty();
+        }
+
+        @Test
+        @DisplayName("입고 반영 여부를 확인하지 못하면 INVENTORY_SERVICE_UNAVAILABLE")
+        void failsWhenReceiptCheckFails() {
+            order.confirm(2L, NOW);
+            given(receiptReader.hasReceipt(15L))
+                    .willThrow(new PurchaseOrderException(PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE));
+
+            assertError(REQUEST, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("같은 사유로 다시 취소하면 이력 없이 현재 결과를 반환한다")
+        void returnsSameResultWhenCanceledAgainWithSameReason() {
+            order.cancel(2L, "공급사 사정", NOW);
+
+            PurchaseOrderSummaryResponse response = service.cancelPurchaseOrder(15L, REQUEST, USER);
+
+            assertThat(response.status()).isEqualTo(PurchaseOrderStatus.CANCELED);
+            assertThat(order.getCanceledByUserId()).isEqualTo(2L);
+            assertThat(savedHistories).isEmpty();
+        }
+
+        @Test
+        @DisplayName("다른 사유로 취소된 주문은 PURCHASE_ORDER_INVALID_STATUS")
+        void rejectsCancelWithDifferentReason() {
+            order.cancel(2L, "다른 사유", NOW);
+
+            assertError(REQUEST, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+        }
+
+        @Test
+        @DisplayName("입고된 주문은 PURCHASE_ORDER_INVALID_STATUS")
+        void rejectsReceivedOrder() {
+            order.confirm(2L, NOW);
+            order.receive(3L, TODAY, null, NOW);
+
+            assertError(REQUEST, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+        }
+
+        @Test
+        @DisplayName("주문이 없으면 PURCHASE_ORDER_NOT_FOUND")
+        void rejectsMissingOrder() {
+            given(purchaseOrderRepository.findByIdForUpdate(15L)).willReturn(Optional.empty());
+
+            assertError(REQUEST, PurchaseOrderErrorCode.PURCHASE_ORDER_NOT_FOUND);
+        }
+
+        void assertError(PurchaseOrderCancelRequest request, PurchaseOrderErrorCode errorCode) {
+            assertThatThrownBy(() -> service.cancelPurchaseOrder(15L, request, USER))
                     .isInstanceOf(PurchaseOrderException.class)
                     .extracting("errorCode").isEqualTo(errorCode);
         }

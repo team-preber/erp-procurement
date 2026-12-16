@@ -71,6 +71,18 @@ class PurchaseOrderTest {
         assertThat(order.getLines()).hasSize(1);
     }
 
+    @Test
+    @DisplayName("단가가 0이어도 수량 합계가 long 범위를 넘으면 PURCHASE_ORDER_QUANTITY_OVERFLOW")
+    void rejectsTotalQuantityOverflow() {
+        PurchaseOrder order = newOrder();
+        order.addLine(1L, "S1", "N1", "EA", Long.MAX_VALUE, 0);
+
+        assertThatThrownBy(() -> order.addLine(2L, "S2", "N2", "EA", 1, 0))
+                .isInstanceOf(PurchaseOrderException.class)
+                .extracting("errorCode").isEqualTo(PurchaseOrderErrorCode.PURCHASE_ORDER_QUANTITY_OVERFLOW);
+        assertThat(order.getLines()).hasSize(1);
+    }
+
     static Stream<Arguments> overdueCases() {
         return Stream.of(
                 Arguments.of(PurchaseOrderStatus.CONFIRMED, LocalDate.of(2026, 12, 14), true),
@@ -100,5 +112,17 @@ class PurchaseOrderTest {
         }
 
         assertThat(order.isOverdue(TODAY)).isEqualTo(overdue);
+    }
+
+    @Test
+    @DisplayName("같은 사유로 취소된 주문만 isCanceledWith가 true다")
+    void canceledWithSameReason() {
+        PurchaseOrder order = newOrder();
+        assertThat(order.isCanceledWith("공급사 사정")).isFalse();
+
+        order.cancel(1L, "공급사 사정", NOW);
+
+        assertThat(order.isCanceledWith("공급사 사정")).isTrue();
+        assertThat(order.isCanceledWith("단가 오류")).isFalse();
     }
 }

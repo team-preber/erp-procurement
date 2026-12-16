@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface PurchaseOrderHistoryRepository extends JpaRepository<PurchaseOrderHistory, Long> {
 
+    List<PurchaseOrderHistory> findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(Long purchaseOrderId);
+
     // 작성자 이름은 생성 이력(new_status DRAFT)의 스냅샷으로 읽는다. 이름만 필요하므로 이력 엔티티를 읽지 않는다.
     @Query("""
             SELECT history.purchaseOrder.id, history.actorName

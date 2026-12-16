@@ -2,6 +2,7 @@ package com.preber.erpprocurement.purchaseorder.api.dto.response;
 
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderQueryDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,6 +61,16 @@ public record PurchaseOrderSummaryResponse(
                 order.getVendor().getCode(), order.getVendor().getName(), order.getWarehouseId(),
                 order.getWarehouseCode(), warehouseName, order.getStatus(), order.getExpectedArrivalDate(),
                 order.lineCount(), order.totalQuantity(), order.totalAmount(), order.isOverdue(today),
+                order.getCreatedAt());
+    }
+
+    // 목록은 라인을 읽지 않고 DB에서 집계한 합계를 쓴다.
+    public static PurchaseOrderSummaryResponse of(PurchaseOrderQueryDto row, String warehouseName, LocalDate today) {
+        PurchaseOrder order = row.purchaseOrder();
+        return new PurchaseOrderSummaryResponse(order.getId(), order.getOrderNumber(), order.getVendor().getId(),
+                order.getVendor().getCode(), order.getVendor().getName(), order.getWarehouseId(),
+                order.getWarehouseCode(), warehouseName, order.getStatus(), order.getExpectedArrivalDate(),
+                Math.toIntExact(row.lineCount()), row.totalQuantity(), row.totalAmount(), order.isOverdue(today),
                 order.getCreatedAt());
     }
 }
