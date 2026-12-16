@@ -1,7 +1,7 @@
 name: Add and validate Jira issue key in PR title
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited]
 
 permissions:
@@ -9,5 +9,7 @@ permissions:
 
 jobs:
   update-title:
-    if: github.event.action == 'opened' || github.event.changes.title != null
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'opened' || github.event.changes.title != null)
     uses: team-preber/erp-infra/.github/workflows/pr-jira-title.yml@main
