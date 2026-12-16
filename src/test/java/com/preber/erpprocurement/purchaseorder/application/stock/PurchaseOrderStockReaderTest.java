@@ -11,6 +11,7 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.reques
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.StockQuantityResponse;
 import feign.FeignException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,6 +58,24 @@ class PurchaseOrderStockReaderTest {
                 .willReturn(new InventoryResponse<>(200, List.of(new StockQuantityResponse(214L, 12L))));
 
         assertThat(stockReader.readCurrentQuantities(1L, List.of(214L, 215L))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("응답 목록에 null 항목이 있으면 비어 있다")
+    void returnsEmptyWhenElementIsNull() {
+        given(stockClient.getStocks(any())).willReturn(new InventoryResponse<>(200,
+                Arrays.asList(new StockQuantityResponse(214L, 12L), null)));
+
+        assertThat(stockReader.readCurrentQuantities(1L, List.of(214L))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("응답 항목의 현재고가 null이면 0으로 보지 않고 비어 있다")
+    void returnsEmptyWhenQuantityIsNull() {
+        given(stockClient.getStocks(any()))
+                .willReturn(new InventoryResponse<>(200, List.of(new StockQuantityResponse(214L, null))));
+
+        assertThat(stockReader.readCurrentQuantities(1L, List.of(214L))).isEmpty();
     }
 
     @Test

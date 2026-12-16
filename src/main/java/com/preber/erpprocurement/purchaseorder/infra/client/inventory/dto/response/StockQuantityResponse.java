@@ -1,4 +1,4 @@
 package com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response;
 
-public record StockQuantityResponse(Long itemId, long currentQuantity) {
+public record StockQuantityResponse(Long itemId, Long currentQuantity) {
 }

@@ -38,6 +38,11 @@ public class PurchaseOrderStockReader {
             log.warn("재고 조회 응답이 비어 있습니다. warehouseId={}", warehouseId);
             return Optional.empty();
         }
+        // 원소나 값이 null이면 계약을 어긴 응답이다. 기본형으로 받으면 null이 0으로 바뀌어 재고를 잘못 보여 준다.
+        if (response.data().stream().anyMatch(PurchaseOrderStockReader::isIncomplete)) {
+            log.warn("재고 조회 응답에 값이 빠진 항목이 있습니다. warehouseId={}", warehouseId);
+            return Optional.empty();
+        }
         Map<Long, Long> quantities = response.data().stream()
                 .collect(Collectors.toMap(StockQuantityResponse::itemId, StockQuantityResponse::currentQuantity,
                         (first, second) -> first));
@@ -46,5 +51,9 @@ public class PurchaseOrderStockReader {
             return Optional.empty();
         }
         return Optional.of(quantities);
+    }
+
+    private static boolean isIncomplete(StockQuantityResponse stock) {
+        return stock == null || stock.itemId() == null || stock.currentQuantity() == null;
     }
 }
