@@ -65,6 +65,8 @@ dependencies {
     testImplementation("com.preber:erp-common-test-support:$erpCommonVersion")
     // 테스트 키쌍으로 실제 서명한 JWT를 만드는 TestTokenFactory
     testImplementation(testFixtures("com.preber:erp-common-security:$erpCommonVersion"))
+    // Feign 클라이언트의 실제 HTTP 요청을 받는 테스트용 WireMock 서버
+    testImplementation("org.wiremock.integrations:wiremock-spring-boot:4.4.5")
     testCompileOnly("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testAnnotationProcessor("org.projectlombok:lombok")
