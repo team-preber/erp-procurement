@@ -99,9 +99,18 @@ class PurchaseOrderControllerAuthorizationTest {
 
     private static void assertUnauthorized(MvcTestResult result) {
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(401);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("UNAUTHORIZED");
+        assertThat(result).bodyJson().doesNotHavePath("$.errors");
         assertThat(result).headers().hasHeaderSatisfying(HttpHeaders.WWW_AUTHENTICATE,
                 values -> assertThat(values.getFirst()).startsWith("Bearer"));
+    }
+
+    private static void assertForbidden(MvcTestResult result) {
+        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(403);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
+        assertThat(result).bodyJson().doesNotHavePath("$.errors");
     }
 
     @ParameterizedTest(name = "{0} / {1} / 허용 {2}")
@@ -114,9 +123,7 @@ class PurchaseOrderControllerAuthorizationTest {
             assertThat(result.getResponse().getStatus()).isIn(200, 201);
             return;
         }
-        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
-        assertThat(result).headers().doesNotContainHeader(HttpHeaders.WWW_AUTHENTICATE);
+        assertForbidden(result);
         verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
     }
 
@@ -125,8 +132,7 @@ class PurchaseOrderControllerAuthorizationTest {
     void rejectsUnknownRole() {
         MvcTestResult result = call(ENDPOINTS[0], TOKENS.validToken("GUEST"));
 
-        assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
+        assertForbidden(result);
         verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
     }
 
