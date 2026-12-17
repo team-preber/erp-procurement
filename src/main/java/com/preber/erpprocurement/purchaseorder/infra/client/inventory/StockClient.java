@@ -1,7 +1,7 @@
 package com.preber.erpprocurement.purchaseorder.infra.client.inventory;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.StockBatchRequest;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.StockQuantityResponse;
 import java.util.List;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -18,5 +18,5 @@ public interface StockClient {
 
     // 요청한 부품마다 한 건씩 요청 순서로 반환한다. 재고 행이 없으면 현재고 0이다.
     @PostMapping("/batch")
-    InventoryResponse<List<StockQuantityResponse>> getStocks(@RequestBody StockBatchRequest request);
+    ErpResponse<List<StockQuantityResponse>> getStocks(@RequestBody StockBatchRequest request);
 }

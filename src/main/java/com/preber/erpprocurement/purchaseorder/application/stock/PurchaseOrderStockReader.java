@@ -1,8 +1,8 @@
 package com.preber.erpprocurement.purchaseorder.application.stock;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.StockClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.StockBatchRequest;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.StockQuantityResponse;
 import feign.FeignException;
 import java.util.Collection;
@@ -27,23 +27,23 @@ public class PurchaseOrderStockReader {
 
     public Optional<Map<Long, Long>> readCurrentQuantities(Long warehouseId, Collection<Long> itemIds) {
         List<Long> distinctIds = itemIds.stream().distinct().toList();
-        InventoryResponse<List<StockQuantityResponse>> response;
+        ErpResponse<List<StockQuantityResponse>> response;
         try {
             response = stockClient.getStocks(new StockBatchRequest(warehouseId, distinctIds));
         } catch (FeignException exception) {
             log.warn("재고 조회에 실패했습니다. warehouseId={}, itemIds={}", warehouseId, distinctIds, exception);
             return Optional.empty();
         }
-        if (response == null || response.data() == null) {
+        if (response == null || response.getData() == null) {
             log.warn("재고 조회 응답이 비어 있습니다. warehouseId={}", warehouseId);
             return Optional.empty();
         }
         // 원소나 값이 null이면 계약을 어긴 응답이다. 기본형으로 받으면 null이 0으로 바뀌어 재고를 잘못 보여 준다.
-        if (response.data().stream().anyMatch(PurchaseOrderStockReader::isIncomplete)) {
+        if (response.getData().stream().anyMatch(PurchaseOrderStockReader::isIncomplete)) {
             log.warn("재고 조회 응답에 값이 빠진 항목이 있습니다. warehouseId={}", warehouseId);
             return Optional.empty();
         }
-        Map<Long, Long> quantities = response.data().stream()
+        Map<Long, Long> quantities = response.getData().stream()
                 .collect(Collectors.toMap(StockQuantityResponse::itemId, StockQuantityResponse::currentQuantity,
                         (first, second) -> first));
         if (!quantities.keySet().containsAll(distinctIds)) {

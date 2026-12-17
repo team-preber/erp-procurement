@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.vendor.infra.client.item.dto.response.CategoryResponse;
-import com.preber.erpprocurement.vendor.infra.client.item.dto.response.ItemServiceResponse;
 import com.sun.net.httpserver.HttpServer;
 import feign.FeignException;
 import java.io.IOException;
@@ -110,12 +110,12 @@ class ItemClientTest {
                 """);
         authenticateWithToken("user-access-token");
 
-        ItemServiceResponse<List<CategoryResponse>> response = itemClient.getCategories(List.of(20L, 21L));
+        ErpResponse<List<CategoryResponse>> response = itemClient.getCategories(List.of(20L, 21L));
 
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/categories");
         assertThat(requestUri.get().getQuery()).isEqualTo("categoryIds=20&categoryIds=21");
         assertThat(authorization.get()).isEqualTo("Bearer user-access-token");
-        assertThat(response.data()).containsExactly(
+        assertThat(response.getData()).containsExactly(
                 new CategoryResponse(20L, "ELEC", "전장", null),
                 new CategoryResponse(21L, "WIRE", "배선", 20L));
     }

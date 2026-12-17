@@ -6,13 +6,13 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.UserClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserInternalResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserServiceResponse;
 import feign.FeignException;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -47,7 +47,7 @@ class ActorReaderTest {
     @DisplayName("토큰의 사용자 id와 역할, User 서비스의 이름으로 작업자를 만든다")
     void readsActorFromTokenAndUserName() {
         given(userClient.getUser(3L))
-                .willReturn(new UserServiceResponse<>(200, new UserInternalResponse(3L, "이정민")));
+                .willReturn(ErpResponse.ok(new UserInternalResponse(3L, "이정민")));
 
         Actor actor = actorReader.read(user("3", "HQ_STAFF"));
 
@@ -73,7 +73,7 @@ class ActorReaderTest {
     @Test
     @DisplayName("응답 본문이 비어 있으면 USER_SERVICE_UNAVAILABLE")
     void mapsEmptyBodyToServiceUnavailable() {
-        given(userClient.getUser(3L)).willReturn(new UserServiceResponse<>(200, null));
+        given(userClient.getUser(3L)).willReturn(ErpResponse.ok(null));
 
         assertUnavailable(user("3", "HQ_STAFF"));
     }

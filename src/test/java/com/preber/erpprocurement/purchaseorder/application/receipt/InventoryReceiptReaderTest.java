@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptMovementResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
 import feign.FeignException;
@@ -37,7 +37,7 @@ class InventoryReceiptReaderTest {
     @Test
     @DisplayName("입고 원장이 있으면 반영 결과를 돌려주고 hasReceipt는 true다")
     void readsExistingLedger() {
-        given(inventoryClient.getPurchaseReceipt(15L)).willReturn(new InventoryResponse<>(200, RESULT));
+        given(inventoryClient.getPurchaseReceipt(15L)).willReturn(ErpResponse.ok(RESULT));
 
         assertThat(receiptReader.readReceipt(15L)).contains(RESULT);
         assertThat(receiptReader.hasReceipt(15L)).isTrue();
@@ -47,7 +47,7 @@ class InventoryReceiptReaderTest {
     @DisplayName("received가 false면 빈 값이고 hasReceipt는 false다")
     void treatsNotReceivedAsEmpty() {
         ReceiptResultResponse notReceived = new ReceiptResultResponse(false, 15L, null, null, null, List.of());
-        given(inventoryClient.getPurchaseReceipt(15L)).willReturn(new InventoryResponse<>(200, notReceived));
+        given(inventoryClient.getPurchaseReceipt(15L)).willReturn(ErpResponse.ok(notReceived));
 
         assertThat(receiptReader.readReceipt(15L)).isEmpty();
         assertThat(receiptReader.hasReceipt(15L)).isFalse();
@@ -67,7 +67,7 @@ class InventoryReceiptReaderTest {
     void rejectsResultOfOtherOrder() {
         ReceiptResultResponse other = new ReceiptResultResponse(true, 99L, "PO-2026-0099", 1L,
                 Instant.parse("2026-12-03T02:00:00Z"), List.of());
-        given(inventoryClient.getPurchaseReceipt(15L)).willReturn(new InventoryResponse<>(200, other));
+        given(inventoryClient.getPurchaseReceipt(15L)).willReturn(ErpResponse.ok(other));
 
         assertUnavailable();
     }

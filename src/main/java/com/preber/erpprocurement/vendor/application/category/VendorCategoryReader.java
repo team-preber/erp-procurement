@@ -1,10 +1,10 @@
 package com.preber.erpprocurement.vendor.application.category;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.vendor.exception.VendorErrorCode;
 import com.preber.erpprocurement.vendor.exception.VendorException;
 import com.preber.erpprocurement.vendor.infra.client.item.ItemClient;
 import com.preber.erpprocurement.vendor.infra.client.item.dto.response.CategoryResponse;
-import com.preber.erpprocurement.vendor.infra.client.item.dto.response.ItemServiceResponse;
 import feign.FeignException;
 import java.util.Collection;
 import java.util.List;
@@ -60,16 +60,16 @@ public class VendorCategoryReader {
     }
 
     private List<CategoryResponse> requestCategories(List<Long> categoryIds) {
-        ItemServiceResponse<List<CategoryResponse>> response;
+        ErpResponse<List<CategoryResponse>> response;
         try {
             response = itemClient.getCategories(categoryIds);
         } catch (FeignException exception) {
             log.warn("분류 조회에 실패했습니다. categoryIds={}", categoryIds, exception);
             throw new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
         }
-        if (response == null || response.data() == null) {
+        if (response == null || response.getData() == null) {
             throw new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
         }
-        return response.data();
+        return response.getData();
     }
 }

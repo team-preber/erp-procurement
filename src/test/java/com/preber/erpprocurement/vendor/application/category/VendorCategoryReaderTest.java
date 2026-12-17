@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.vendor.exception.VendorErrorCode;
 import com.preber.erpprocurement.vendor.exception.VendorException;
 import com.preber.erpprocurement.vendor.infra.client.item.ItemClient;
 import com.preber.erpprocurement.vendor.infra.client.item.dto.response.CategoryResponse;
-import com.preber.erpprocurement.vendor.infra.client.item.dto.response.ItemServiceResponse;
 import feign.FeignException;
 import feign.Request;
 import feign.Response;
@@ -55,7 +55,7 @@ class VendorCategoryReaderTest {
     @Test
     @DisplayName("대분류만 있으면 id별 분류 이름을 반환한다")
     void returnsTopLevelCategories() {
-        given(itemClient.getCategories(List.of(20L))).willReturn(new ItemServiceResponse<>(200, List.of(ELECTRIC)));
+        given(itemClient.getCategories(List.of(20L))).willReturn(ErpResponse.ok(List.of(ELECTRIC)));
 
         assertThat(vendorCategoryReader.readTopLevelCategories(List.of(20L)))
                 .isEqualTo(new CategoryNames(Map.of(20L, "전장")));
@@ -65,7 +65,7 @@ class VendorCategoryReaderTest {
     @DisplayName("하위 분류가 있으면 400 CATEGORY_NOT_TOP_LEVEL")
     void rejectsChildCategory() {
         given(itemClient.getCategories(List.of(20L, 21L)))
-                .willReturn(new ItemServiceResponse<>(200, List.of(ELECTRIC, WIRING)));
+                .willReturn(ErpResponse.ok(List.of(ELECTRIC, WIRING)));
 
         assertErrorCode(catchThrowable(() -> vendorCategoryReader.readTopLevelCategories(List.of(20L, 21L))),
                 VendorErrorCode.CATEGORY_NOT_TOP_LEVEL);
@@ -74,7 +74,7 @@ class VendorCategoryReaderTest {
     @Test
     @DisplayName("응답에 요청한 분류가 빠져 있으면 404 CATEGORY_NOT_FOUND")
     void rejectsMissingCategoryInResponse() {
-        given(itemClient.getCategories(List.of(20L, 30L))).willReturn(new ItemServiceResponse<>(200, List.of(ELECTRIC)));
+        given(itemClient.getCategories(List.of(20L, 30L))).willReturn(ErpResponse.ok(List.of(ELECTRIC)));
 
         assertErrorCode(catchThrowable(() -> vendorCategoryReader.readTopLevelCategories(List.of(20L, 30L))),
                 VendorErrorCode.CATEGORY_NOT_FOUND);
@@ -97,7 +97,7 @@ class VendorCategoryReaderTest {
         assertErrorCode(catchThrowable(() -> vendorCategoryReader.readCategories(List.of(20L))),
                 VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
 
-        given(itemClient.getCategories(List.of(30L))).willReturn(new ItemServiceResponse<>(200, null));
+        given(itemClient.getCategories(List.of(30L))).willReturn(ErpResponse.ok(null));
         assertErrorCode(catchThrowable(() -> vendorCategoryReader.readCategories(List.of(30L))),
                 VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
     }
@@ -105,7 +105,7 @@ class VendorCategoryReaderTest {
     @Test
     @DisplayName("중복 id는 한 번만 보낸다")
     void deduplicatesIds() {
-        given(itemClient.getCategories(List.of(20L))).willReturn(new ItemServiceResponse<>(200, List.of(ELECTRIC)));
+        given(itemClient.getCategories(List.of(20L))).willReturn(ErpResponse.ok(List.of(ELECTRIC)));
 
         assertThat(vendorCategoryReader.readCategories(List.of(20L, 20L)).nameOf(20L)).isEqualTo("전장");
     }

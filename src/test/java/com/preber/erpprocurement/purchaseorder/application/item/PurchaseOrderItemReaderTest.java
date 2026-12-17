@@ -7,12 +7,12 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.ItemClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.request.ItemBatchRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemServiceResponse;
 import feign.FeignException;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +36,7 @@ class PurchaseOrderItemReaderTest {
     private PurchaseOrderItemReader itemReader;
 
     private void respond(List<ItemResponse> items) {
-        given(itemClient.getItems(any())).willReturn(new ItemServiceResponse<>(200, items));
+        given(itemClient.getItems(any())).willReturn(ErpResponse.ok(items));
     }
 
     @Test
@@ -76,7 +76,7 @@ class PurchaseOrderItemReaderTest {
     @Test
     @DisplayName("응답 본문이 비어 있으면 ITEM_SERVICE_UNAVAILABLE")
     void mapsEmptyBody() {
-        given(itemClient.getItems(any())).willReturn(new ItemServiceResponse<>(200, null));
+        given(itemClient.getItems(any())).willReturn(ErpResponse.ok(null));
 
         assertError(List.of(214L), PurchaseOrderErrorCode.ITEM_SERVICE_UNAVAILABLE);
     }

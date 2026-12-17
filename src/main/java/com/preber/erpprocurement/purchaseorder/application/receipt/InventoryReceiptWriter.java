@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.receipt;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderLine;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
@@ -7,7 +8,6 @@ import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptLineRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptRequest;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
 import feign.FeignException;
 import java.util.List;
@@ -47,8 +47,8 @@ public class InventoryReceiptWriter {
 
         ReceiptResultResponse result;
         try {
-            InventoryResponse<ReceiptResultResponse> response = inventoryClient.applyPurchaseReceipt(request);
-            result = response == null ? null : response.data();
+            ErpResponse<ReceiptResultResponse> response = inventoryClient.applyPurchaseReceipt(request);
+            result = response == null ? null : response.getData();
         } catch (FeignException.Conflict exception) {
             result = readReceiptAfterConflict(order, exception);
         } catch (FeignException exception) {

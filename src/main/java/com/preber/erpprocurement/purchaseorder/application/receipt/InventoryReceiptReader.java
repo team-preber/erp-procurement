@@ -1,9 +1,9 @@
 package com.preber.erpprocurement.purchaseorder.application.receipt;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
 import feign.FeignException;
 import java.util.Optional;
@@ -24,17 +24,17 @@ public class InventoryReceiptReader {
 
     // 입고되지 않았으면 빈 값을 돌려준다. 확인하지 못하면 INVENTORY_SERVICE_UNAVAILABLE이다.
     public Optional<ReceiptResultResponse> readReceipt(Long purchaseOrderId) {
-        InventoryResponse<ReceiptResultResponse> response;
+        ErpResponse<ReceiptResultResponse> response;
         try {
             response = inventoryClient.getPurchaseReceipt(purchaseOrderId);
         } catch (FeignException exception) {
             log.warn("입고 결과 조회에 실패했습니다. purchaseOrderId={}", purchaseOrderId, exception);
             throw unavailable();
         }
-        if (response == null || response.data() == null) {
+        if (response == null || response.getData() == null) {
             throw unavailable();
         }
-        ReceiptResultResponse result = response.data();
+        ReceiptResultResponse result = response.getData();
         if (!purchaseOrderId.equals(result.purchaseOrderId())) {
             log.warn("다른 주문의 입고 결과가 왔습니다. purchaseOrderId={}, responseOrderId={}", purchaseOrderId,
                     result.purchaseOrderId());
