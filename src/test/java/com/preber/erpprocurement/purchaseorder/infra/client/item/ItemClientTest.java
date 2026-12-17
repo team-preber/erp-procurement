@@ -5,13 +5,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static com.preber.erpprocurement.support.JwtAuthentication.authenticateWithToken;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.request.ItemBatchRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
 import com.preber.erpprocurement.support.FeignClientTest;
+import com.preber.erpprocurement.support.TestRequestUser;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class ItemClientTest {
                            "barcode": null, "unit": "EA", "safetyQuantity": 80, "unitPrice": 8400, "active": true}
                         ]}
                         """)));
-        authenticateWithToken("user-access-token");
+        TestRequestUser.authenticate("user-access-token");
 
         ErpResponse<List<ItemResponse>> response =
                 purchaseOrderItemClient.getItems(new ItemBatchRequest(List.of(214L, 215L)));

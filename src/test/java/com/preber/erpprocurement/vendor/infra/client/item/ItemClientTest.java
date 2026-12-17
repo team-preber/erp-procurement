@@ -7,12 +7,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.preber.erpprocurement.support.JwtAuthentication.authenticateWithToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.support.FeignClientTest;
+import com.preber.erpprocurement.support.TestRequestUser;
 import com.preber.erpprocurement.vendor.infra.client.item.dto.response.CategoryResponse;
 import feign.FeignException;
 import java.util.List;
@@ -44,7 +44,7 @@ class ItemClientTest {
                           {"id": 21, "code": "WIRE", "name": "배선", "parentCategoryId": 20}
                         ]}
                         """)));
-        authenticateWithToken("user-access-token");
+        TestRequestUser.authenticate("user-access-token");
 
         ErpResponse<List<CategoryResponse>> response = itemClient.getCategories(List.of(20L, 21L));
 

@@ -5,12 +5,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.jsonResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static com.preber.erpprocurement.support.JwtAuthentication.authenticateWithToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.support.FeignClientTest;
+import com.preber.erpprocurement.support.TestRequestUser;
 import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
 import org.junit.jupiter.api.DisplayName;
@@ -39,7 +39,7 @@ class InventoryClientTest {
                         {"status": 200, "data": {"id": 1, "code": "WH-HQ-001", "name": "본사 중앙창고", "type": "HQ",
                           "supplyWarehouseId": null, "address": null, "active": true}}
                         """)));
-        authenticateWithToken("user-access-token");
+        TestRequestUser.authenticate("user-access-token");
 
         ErpResponse<WarehouseResponse> response = inventoryClient.getWarehouse(1L);
 

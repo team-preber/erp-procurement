@@ -5,13 +5,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.jsonResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static com.preber.erpprocurement.support.JwtAuthentication.authenticateWithToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserInternalResponse;
 import com.preber.erpprocurement.support.FeignClientTest;
+import com.preber.erpprocurement.support.TestRequestUser;
 import feign.FeignException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,7 @@ class UserClientTest {
                 .willReturn(okJson("""
                         {"status": 200, "data": {"id": 3, "name": "이정민"}}
                         """)));
-        authenticateWithToken("user-access-token");
+        TestRequestUser.authenticate("user-access-token");
 
         ErpResponse<UserInternalResponse> response = userClient.getUser(3L);
 
