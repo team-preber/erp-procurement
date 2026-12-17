@@ -12,13 +12,22 @@ public final class PurchaseOrderFixture {
 
     // 라인은 넣지 않는다.
     public static PurchaseOrder draft(Vendor vendor, Long warehouseId, String orderNumber) {
+        return draft(vendor, warehouseId, orderNumber, LocalDate.of(2026, 12, 20));
+    }
+
+    public static PurchaseOrder draft(Vendor vendor, Long warehouseId, String orderNumber, LocalDate expectedArrivalDate) {
+        return draft(vendor, warehouseId, orderNumber, expectedArrivalDate, 1L);
+    }
+
+    public static PurchaseOrder draft(Vendor vendor, Long warehouseId, String orderNumber,
+                                      LocalDate expectedArrivalDate, Long createdByUserId) {
         return PurchaseOrder.builder()
                 .vendor(vendor)
                 .warehouseId(warehouseId)
                 .warehouseCode("WH-HQ-00" + warehouseId)
                 .orderNumber(orderNumber)
-                .expectedArrivalDate(LocalDate.of(2026, 12, 20))
-                .createdByUserId(1L)
+                .expectedArrivalDate(expectedArrivalDate)
+                .createdByUserId(createdByUserId)
                 .build();
     }
 

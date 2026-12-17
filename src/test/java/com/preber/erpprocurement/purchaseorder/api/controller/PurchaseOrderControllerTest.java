@@ -14,6 +14,7 @@ import com.preber.erpcommon.web.autoconfigure.ErpJacksonAutoConfiguration;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderLineCreateRequest;
+import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderOverviewRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderSearchRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderDetailResponse;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderHistoryResponse;
@@ -88,6 +89,12 @@ class PurchaseOrderControllerTest {
         return withToken(mvc.post().uri(uri)).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
     }
 
+    private static void assertInvalidInput(MvcTestResult result) {
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(400);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+    }
+
     @Nested
     @DisplayName("구매 주문 등록")
     class Create {
@@ -154,8 +161,7 @@ class PurchaseOrderControllerTest {
         void rejectsInvalidBody(String name, String body, String field) {
             MvcTestResult result = postJson(URI, body);
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertInvalidInput(result);
             assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().contains(field);
             verify(purchaseOrderCommandService, never()).createPurchaseOrder(any(), any());
         }
@@ -176,22 +182,25 @@ class PurchaseOrderControllerTest {
 
             assertThat(get("?status=DRAFT&status=CONFIRMED")).hasStatus(HttpStatus.OK);
 
-            org.mockito.ArgumentCaptor<PurchaseOrderSearchRequest> captor =
-                    org.mockito.ArgumentCaptor.forClass(PurchaseOrderSearchRequest.class);
-            verify(purchaseOrderService).getPurchaseOrders(captor.capture());
-            assertThat(captor.getValue().status())
-                    .containsExactly(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.CONFIRMED);
+            verify(purchaseOrderService).getPurchaseOrders(new PurchaseOrderSearchRequest(null,
+                    List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.CONFIRMED), null, null, null,
+                    null, null, null, null, null, null));
         }
 
         @ParameterizedTest(name = "{0}")
-        @org.junit.jupiter.params.provider.ValueSource(strings = {"?status=SHIPPED", "?size=51", "?page=-1", "?size=0"})
+        @MethodSource("invalidQueries")
         @DisplayName("잘못된 파라미터는 400 INVALID_INPUT_VALUE")
-        void rejectsInvalidParameter(String query) {
+        void rejectsInvalidParameter(String query, String field) {
             MvcTestResult result = get(query);
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertInvalidInput(result);
+            assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().contains(field);
             verify(purchaseOrderService, never()).getPurchaseOrders(any());
+        }
+
+        static Stream<Arguments> invalidQueries() {
+            return Stream.of(Arguments.of("?status=SHIPPED", "status"), Arguments.of("?size=51", "size"),
+                    Arguments.of("?page=-1", "page"), Arguments.of("?size=0", "size"));
         }
 
         @Test
@@ -222,6 +231,7 @@ class PurchaseOrderControllerTest {
             assertThat(result).hasStatus(HttpStatus.OK);
             assertThat(result).bodyJson().extractingPath("$.data.totalCount").isEqualTo(6);
             assertThat(result).bodyJson().extractingPath("$.data.overdueCount").isEqualTo(1);
+            verify(purchaseOrderService).getOverview(new PurchaseOrderOverviewRequest(null, 1L, null, null));
         }
 
         @Test
@@ -229,8 +239,9 @@ class PurchaseOrderControllerTest {
         void rejectsNonPositiveWarehouseId() {
             MvcTestResult result = withToken(mvc.get().uri(URI + "/overview?warehouseId=0")).exchange();
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertInvalidInput(result);
+            assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().contains("warehouseId");
+            verify(purchaseOrderService, never()).getOverview(any());
         }
     }
 
@@ -266,13 +277,13 @@ class PurchaseOrderControllerTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @org.junit.jupiter.params.provider.ValueSource(strings = {"abc", "0", "-1"})
+        @ValueSource(strings = {"abc", "0", "-1"})
         @DisplayName("주문 ID가 양수가 아니면 400 INVALID_INPUT_VALUE")
         void rejectsInvalidId(String id) {
             MvcTestResult result = withToken(mvc.get().uri(URI + "/" + id)).exchange();
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertInvalidInput(result);
+            assertThat(result).bodyJson().doesNotHavePath("$.errors");
             verify(purchaseOrderService, never()).getPurchaseOrder(any());
         }
     }
@@ -322,14 +333,15 @@ class PurchaseOrderControllerTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @org.junit.jupiter.params.provider.MethodSource("invalidBodies")
+        @MethodSource("invalidBodies")
         @DisplayName("잘못된 본문은 400 INVALID_INPUT_VALUE이고 입고하지 않는다")
         void rejectsInvalidBody(String name, String body) {
             MvcTestResult result = receive(body);
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertInvalidInput(result);
+            assertThat(result).bodyJson().doesNotHavePath("$.errors");
             verify(purchaseOrderReceiptService, never()).receivePurchaseOrder(any(), any(), any());
+            verify(purchaseOrderService, never()).getPurchaseOrder(any());
         }
 
         static Stream<Arguments> invalidBodies() {
@@ -361,8 +373,8 @@ class PurchaseOrderControllerTest {
         void rejectsBlankReason(String name, String body) {
             MvcTestResult result = postJson(URI + "/15/cancel", body);
 
-            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
+            assertInvalidInput(result);
+            assertThat(result).bodyJson().doesNotHavePath("$.errors");
             verify(purchaseOrderCommandService, never()).cancelPurchaseOrder(any(), any(), any());
         }
 

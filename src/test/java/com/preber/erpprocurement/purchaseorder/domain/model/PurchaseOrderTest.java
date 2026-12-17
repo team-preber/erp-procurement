@@ -96,14 +96,7 @@ class PurchaseOrderTest {
     @DisplayName("지연은 CONFIRMED이고 예정일이 오늘보다 이전일 때만이다")
     void overdueOnlyForConfirmedBeforeToday(PurchaseOrderStatus status, LocalDate expectedArrivalDate,
                                             boolean overdue) {
-        PurchaseOrder order = PurchaseOrder.builder()
-                .vendor(vendor("VD-001"))
-                .warehouseId(1L)
-                .warehouseCode("WH-HQ-001")
-                .orderNumber("PO-2026-0001")
-                .expectedArrivalDate(expectedArrivalDate)
-                .createdByUserId(1L)
-                .build();
+        PurchaseOrder order = draft(vendor("VD-001"), 1L, "PO-2026-0001", expectedArrivalDate);
         if (status != PurchaseOrderStatus.DRAFT) {
             order.confirm(1L, NOW);
         }
