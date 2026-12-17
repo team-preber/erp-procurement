@@ -7,10 +7,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
 import java.util.List;
@@ -34,7 +34,7 @@ class PurchaseOrderWarehouseReaderTest {
     private PurchaseOrderWarehouseReader warehouseReader;
 
     private void respond(WarehouseResponse warehouse) {
-        given(inventoryClient.getWarehouse(warehouse.id())).willReturn(new InventoryResponse<>(200, warehouse));
+        given(inventoryClient.getWarehouse(warehouse.id())).willReturn(ErpResponse.ok(warehouse));
     }
 
     private static FeignException.NotFound notFound(String body) {
@@ -89,7 +89,7 @@ class PurchaseOrderWarehouseReaderTest {
     @DisplayName("Inventory 호출이 실패하거나 본문이 비면 INVENTORY_SERVICE_UNAVAILABLE")
     void mapsFailureToUnavailable() {
         given(inventoryClient.getWarehouse(5L)).willThrow(mock(FeignException.class));
-        given(inventoryClient.getWarehouse(6L)).willReturn(new InventoryResponse<>(200, null));
+        given(inventoryClient.getWarehouse(6L)).willReturn(ErpResponse.ok(null));
 
         assertError(5L, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         assertError(6L, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);

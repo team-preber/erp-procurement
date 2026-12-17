@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
-import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.InventoryResponse;
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.WarehouseResponse;
 import com.sun.net.httpserver.HttpServer;
 import feign.FeignException;
@@ -107,11 +107,11 @@ class InventoryClientTest {
                 """);
         authenticateWithToken("user-access-token");
 
-        InventoryResponse<WarehouseResponse> response = inventoryClient.getWarehouse(1L);
+        ErpResponse<WarehouseResponse> response = inventoryClient.getWarehouse(1L);
 
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/warehouses/1");
         assertThat(authorization.get()).isEqualTo("Bearer user-access-token");
-        assertThat(response.data()).isEqualTo(new WarehouseResponse(1L, "WH-HQ-001", "본사 중앙창고"));
+        assertThat(response.getData()).isEqualTo(new WarehouseResponse(1L, "WH-HQ-001", "본사 중앙창고"));
     }
 
     @Test

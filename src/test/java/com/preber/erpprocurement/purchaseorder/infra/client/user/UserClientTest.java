@@ -3,9 +3,9 @@ package com.preber.erpprocurement.purchaseorder.infra.client.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.StubServerClientTest;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserInternalResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserServiceResponse;
 import feign.FeignException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,12 +24,12 @@ class UserClientTest extends StubServerClientTest {
                 """);
         authenticateWithToken("user-access-token");
 
-        UserServiceResponse<UserInternalResponse> response = userClient.getUser(3L);
+        ErpResponse<UserInternalResponse> response = userClient.getUser(3L);
 
         assertThat(requestMethod.get()).isEqualTo("GET");
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/users/3");
         assertThat(authorization.get()).isEqualTo("Bearer user-access-token");
-        assertThat(response.data()).isEqualTo(new UserInternalResponse(3L, "이정민"));
+        assertThat(response.getData()).isEqualTo(new UserInternalResponse(3L, "이정민"));
     }
 
     @Test

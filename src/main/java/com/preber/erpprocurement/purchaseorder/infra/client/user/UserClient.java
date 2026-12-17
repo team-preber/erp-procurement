@@ -1,7 +1,7 @@
 package com.preber.erpprocurement.purchaseorder.infra.client.user;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserInternalResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserServiceResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,5 +14,5 @@ import org.springframework.web.bind.annotation.PathVariable;
 public interface UserClient {
 
     @GetMapping("/{userId}")
-    UserServiceResponse<UserInternalResponse> getUser(@PathVariable("userId") Long userId);
+    ErpResponse<UserInternalResponse> getUser(@PathVariable("userId") Long userId);
 }

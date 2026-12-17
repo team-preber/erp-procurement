@@ -3,9 +3,9 @@ package com.preber.erpprocurement.purchaseorder.infra.client.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.StubServerClientTest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.StockBatchRequest;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.StockQuantityResponse;
 import feign.RetryableException;
 import java.time.Duration;
@@ -26,13 +26,13 @@ class StockClientTest extends StubServerClientTest {
                 {"status": 200, "data": [{"itemId": 214, "currentQuantity": 12}, {"itemId": 215, "currentQuantity": 0}]}
                 """);
 
-        InventoryResponse<List<StockQuantityResponse>> response =
+        ErpResponse<List<StockQuantityResponse>> response =
                 stockClient.getStocks(new StockBatchRequest(1L, List.of(214L, 215L)));
 
         assertThat(requestMethod.get()).isEqualTo("POST");
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/stocks/batch");
         assertThat(requestBody.get()).isEqualToIgnoringWhitespace("{\"warehouseId\":1,\"itemIds\":[214,215]}");
-        assertThat(response.data()).containsExactly(
+        assertThat(response.getData()).containsExactly(
                 new StockQuantityResponse(214L, 12L), new StockQuantityResponse(215L, 0L));
     }
 

@@ -2,15 +2,15 @@ package com.preber.erpprocurement.purchaseorder.infra.client.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.StubServerClientTest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptLineRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptRequest;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptMovementResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
+import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import java.time.Instant;
 import java.util.List;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,11 +28,11 @@ class InventoryClientTest extends StubServerClientTest {
                   "supplyWarehouseId": null, "address": null, "active": true}}
                 """);
 
-        InventoryResponse<WarehouseResponse> response = purchaseOrderInventoryClient.getWarehouse(1L);
+        ErpResponse<WarehouseResponse> response = purchaseOrderInventoryClient.getWarehouse(1L);
 
         assertThat(requestMethod.get()).isEqualTo("GET");
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/warehouses/1");
-        assertThat(response.data()).isEqualTo(new WarehouseResponse(1L, "WH-HQ-001", "본사 중앙창고", "HQ", true));
+        assertThat(response.getData()).isEqualTo(new WarehouseResponse(1L, "WH-HQ-001", "본사 중앙창고", "HQ", true));
     }
 
     private static final String RECEIPT_RESULT = """
@@ -47,7 +47,7 @@ class InventoryClientTest extends StubServerClientTest {
     void postsReceiptWithoutIdempotencyKey() {
         respond(200, RECEIPT_RESULT);
 
-        InventoryResponse<ReceiptResultResponse> response = purchaseOrderInventoryClient.applyPurchaseReceipt(
+        ErpResponse<ReceiptResultResponse> response = purchaseOrderInventoryClient.applyPurchaseReceipt(
                 new PurchaseReceiptRequest(15L, "PO-2026-0001", 1L, 3L, "전량 입고",
                         List.of(new PurchaseReceiptLineRequest(1, 214L, 200L))));
 
@@ -57,7 +57,7 @@ class InventoryClientTest extends StubServerClientTest {
         assertThat(requestBody.get()).contains("\"purchaseOrderId\":15", "\"actorUserId\":3",
                 "\"lines\":[{\"lineNumber\":1,\"itemId\":214,\"quantity\":200}]")
                 .doesNotContain("receiptDate");
-        assertThat(response.data()).isEqualTo(new ReceiptResultResponse(true, 15L, "PO-2026-0001", 1L,
+        assertThat(response.getData()).isEqualTo(new ReceiptResultResponse(true, 15L, "PO-2026-0001", 1L,
                 Instant.parse("2026-12-03T02:00:00Z"), List.of(new ReceiptMovementResponse(1, 214L, 200L, 100L, 300L))));
     }
 
@@ -69,11 +69,11 @@ class InventoryClientTest extends StubServerClientTest {
                   "warehouseId": null, "appliedAt": null, "movements": []}}
                 """);
 
-        InventoryResponse<ReceiptResultResponse> response = purchaseOrderInventoryClient.getPurchaseReceipt(15L);
+        ErpResponse<ReceiptResultResponse> response = purchaseOrderInventoryClient.getPurchaseReceipt(15L);
 
         assertThat(requestMethod.get()).isEqualTo("GET");
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/stock-movements/purchase-receipts/15");
-        assertThat(response.data().received()).isFalse();
-        assertThat(response.data().movements()).isEmpty();
+        assertThat(response.getData().received()).isFalse();
+        assertThat(response.getData().movements()).isEmpty();
     }
 }

@@ -11,19 +11,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptLineRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptRequest;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptMovementResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
 import feign.FeignException;
 import feign.RetryableException;
-import java.time.Instant;
 import java.lang.reflect.RecordComponent;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,13 +57,13 @@ class InventoryReceiptWriterTest {
         order.confirm(1L, Instant.parse("2026-12-01T00:00:00Z"));
     }
 
-    private static InventoryResponse<ReceiptResultResponse> result(List<ReceiptMovementResponse> movements) {
+    private static ErpResponse<ReceiptResultResponse> result(List<ReceiptMovementResponse> movements) {
         return resultOf(15L, movements);
     }
 
-    private static InventoryResponse<ReceiptResultResponse> resultOf(Long purchaseOrderId,
+    private static ErpResponse<ReceiptResultResponse> resultOf(Long purchaseOrderId,
                                                                      List<ReceiptMovementResponse> movements) {
-        return new InventoryResponse<>(200, new ReceiptResultResponse(true, purchaseOrderId, "PO-2026-0001", 1L,
+        return ErpResponse.ok(new ReceiptResultResponse(true, purchaseOrderId, "PO-2026-0001", 1L,
                 Instant.parse("2026-12-03T02:00:00Z"), movements));
     }
 
@@ -124,7 +124,7 @@ class InventoryReceiptWriterTest {
     void adoptsExistingLedgerOnReceiptMismatch() {
         FeignException.Conflict conflict = conflict("PURCHASE_RECEIPT_MISMATCH");
         given(inventoryClient.applyPurchaseReceipt(any())).willThrow(conflict);
-        given(receiptReader.readReceipt(15L)).willReturn(Optional.of(result(fullMovements()).data()));
+        given(receiptReader.readReceipt(15L)).willReturn(Optional.of(result(fullMovements()).getData()));
 
         receiptWriter.applyReceipt(order, 3L, "전량 입고");
 
@@ -137,7 +137,7 @@ class InventoryReceiptWriterTest {
         FeignException.Conflict conflict = conflict("PURCHASE_RECEIPT_MISMATCH");
         given(inventoryClient.applyPurchaseReceipt(any())).willThrow(conflict);
         given(receiptReader.readReceipt(15L))
-                .willReturn(Optional.of(result(List.of(fullMovements().getFirst())).data()));
+                .willReturn(Optional.of(result(List.of(fullMovements().getFirst())).getData()));
 
         assertApplyError(PurchaseOrderErrorCode.PURCHASE_ORDER_RECEIPT_CONFLICT);
     }
@@ -157,7 +157,7 @@ class InventoryReceiptWriterTest {
     void rejectsLedgerOfOtherOrderAfterConflict() {
         FeignException.Conflict conflict = conflict("PURCHASE_RECEIPT_MISMATCH");
         given(inventoryClient.applyPurchaseReceipt(any())).willThrow(conflict);
-        given(receiptReader.readReceipt(15L)).willReturn(Optional.of(resultOf(99L, fullMovements()).data()));
+        given(receiptReader.readReceipt(15L)).willReturn(Optional.of(resultOf(99L, fullMovements()).getData()));
 
         assertApplyError(PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
     }

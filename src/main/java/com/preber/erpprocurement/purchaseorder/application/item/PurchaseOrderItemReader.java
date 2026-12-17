@@ -1,11 +1,11 @@
 package com.preber.erpprocurement.purchaseorder.application.item;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.ItemClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.request.ItemBatchRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemServiceResponse;
 import feign.FeignException;
 import java.util.Collection;
 import java.util.List;
@@ -41,16 +41,16 @@ public class PurchaseOrderItemReader {
     }
 
     private List<ItemResponse> requestItems(List<Long> itemIds) {
-        ItemServiceResponse<List<ItemResponse>> response;
+        ErpResponse<List<ItemResponse>> response;
         try {
             response = itemClient.getItems(new ItemBatchRequest(itemIds));
         } catch (FeignException exception) {
             log.warn("부품 조회에 실패했습니다. itemIds={}", itemIds, exception);
             throw new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_SERVICE_UNAVAILABLE);
         }
-        if (response == null || response.data() == null) {
+        if (response == null || response.getData() == null) {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_SERVICE_UNAVAILABLE);
         }
-        return response.data();
+        return response.getData();
     }
 }

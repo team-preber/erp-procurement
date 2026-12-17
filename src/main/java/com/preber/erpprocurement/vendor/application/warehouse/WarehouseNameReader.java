@@ -1,9 +1,9 @@
 package com.preber.erpprocurement.vendor.application.warehouse;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.vendor.exception.VendorErrorCode;
 import com.preber.erpprocurement.vendor.exception.VendorException;
 import com.preber.erpprocurement.vendor.infra.client.inventory.InventoryClient;
-import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
 import java.util.Collection;
@@ -41,7 +41,7 @@ public class WarehouseNameReader {
     }
 
     private WarehouseResponse requestWarehouse(Long warehouseId) {
-        InventoryResponse<WarehouseResponse> response;
+        ErpResponse<WarehouseResponse> response;
         try {
             response = inventoryClient.getWarehouse(warehouseId);
         } catch (FeignException.NotFound exception) {
@@ -54,9 +54,9 @@ public class WarehouseNameReader {
             log.warn("창고 조회에 실패했습니다. warehouseId={}", warehouseId, exception);
             throw new VendorException(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         }
-        if (response == null || response.data() == null) {
+        if (response == null || response.getData() == null) {
             throw new VendorException(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         }
-        return response.data();
+        return response.getData();
     }
 }

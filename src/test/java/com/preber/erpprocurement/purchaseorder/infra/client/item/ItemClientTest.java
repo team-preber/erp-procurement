@@ -2,10 +2,10 @@ package com.preber.erpprocurement.purchaseorder.infra.client.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.StubServerClientTest;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.request.ItemBatchRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemServiceResponse;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,14 +27,14 @@ class ItemClientTest extends StubServerClientTest {
                 """);
         authenticateWithToken("user-access-token");
 
-        ItemServiceResponse<List<ItemResponse>> response =
+        ErpResponse<List<ItemResponse>> response =
                 purchaseOrderItemClient.getItems(new ItemBatchRequest(List.of(214L, 215L)));
 
         assertThat(requestMethod.get()).isEqualTo("POST");
         assertThat(requestUri.get().getPath()).isEqualTo("/internal/v1/items/batch");
         assertThat(requestBody.get()).isEqualToIgnoringWhitespace("{\"itemIds\":[214,215]}");
         assertThat(authorization.get()).isEqualTo("Bearer user-access-token");
-        assertThat(response.data()).containsExactly(
+        assertThat(response.getData()).containsExactly(
                 new ItemResponse(214L, "HMC-EN-00214", "엔진오일 필터", "EA", 8_400L, true));
     }
 }

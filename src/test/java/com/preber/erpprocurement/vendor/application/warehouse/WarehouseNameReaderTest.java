@@ -6,10 +6,10 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.vendor.exception.VendorErrorCode;
 import com.preber.erpprocurement.vendor.exception.VendorException;
 import com.preber.erpprocurement.vendor.infra.client.inventory.InventoryClient;
-import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
 import feign.Request;
@@ -49,7 +49,7 @@ class WarehouseNameReaderTest {
     @DisplayName("창고마다 한 번씩 조회하고, 창고가 없으면(WAREHOUSE_NOT_FOUND) 결과에서 뺀다")
     void readsNamesSkippingMissingWarehouse() {
         given(inventoryClient.getWarehouse(1L))
-                .willReturn(new InventoryResponse<>(200, new WarehouseResponse(1L, "WH-HQ-001", "서울 창고")));
+                .willReturn(ErpResponse.ok(new WarehouseResponse(1L, "WH-HQ-001", "서울 창고")));
         given(inventoryClient.getWarehouse(2L)).willThrow(errorOf(404,
                 "{\"status\":404,\"code\":\"WAREHOUSE_NOT_FOUND\",\"message\":\"창고를 찾을 수 없습니다.\"}"));
 

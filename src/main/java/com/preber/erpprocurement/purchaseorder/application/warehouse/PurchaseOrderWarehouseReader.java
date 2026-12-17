@@ -1,9 +1,9 @@
 package com.preber.erpprocurement.purchaseorder.application.warehouse;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.InventoryResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
 import java.util.Collection;
@@ -54,7 +54,7 @@ public class PurchaseOrderWarehouseReader {
     }
 
     private Optional<WarehouseResponse> requestWarehouse(Long warehouseId) {
-        InventoryResponse<WarehouseResponse> response;
+        ErpResponse<WarehouseResponse> response;
         try {
             response = inventoryClient.getWarehouse(warehouseId);
         } catch (FeignException.NotFound exception) {
@@ -67,10 +67,10 @@ public class PurchaseOrderWarehouseReader {
             log.warn("창고 조회에 실패했습니다. warehouseId={}", warehouseId, exception);
             throw unavailable();
         }
-        if (response == null || response.data() == null) {
+        if (response == null || response.getData() == null) {
             throw unavailable();
         }
-        return Optional.of(response.data());
+        return Optional.of(response.getData());
     }
 
     private static PurchaseOrderException unavailable() {

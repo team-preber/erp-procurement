@@ -1,12 +1,12 @@
 package com.preber.erpprocurement.purchaseorder.application.actor;
 
+import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.UserClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserInternalResponse;
-import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserServiceResponse;
 import feign.FeignException;
 import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
@@ -35,18 +35,18 @@ public class ActorReader {
     }
 
     private String nameOf(Long userId) {
-        UserServiceResponse<UserInternalResponse> response;
+        ErpResponse<UserInternalResponse> response;
         try {
             response = userClient.getUser(userId);
         } catch (FeignException exception) {
             log.warn("작업자 조회에 실패했습니다. userId={}", userId, exception);
             throw unavailable();
         }
-        if (response == null || response.data() == null || response.data().name() == null) {
+        if (response == null || response.getData() == null || response.getData().name() == null) {
             log.warn("작업자 조회 응답이 비어 있습니다. userId={}", userId);
             throw unavailable();
         }
-        return response.data().name();
+        return response.getData().name();
     }
 
     private static ActorRole roleOf(String claim) {
