@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.service;
 
+import static com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture.draft;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -71,9 +72,7 @@ class PurchaseOrderReceiptServiceTest {
         service = new PurchaseOrderReceiptService(purchaseOrderRepository,
                 new PurchaseOrderHistoryRecorder(purchaseOrderHistoryRepository), actorReader, warehouseReader,
                 receiptWriter, Clock.fixed(NOW, ZoneOffset.UTC));
-        order = PurchaseOrder.builder().vendor(VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품"))
-                .warehouseId(1L).warehouseCode("WH-HQ-001").orderNumber("PO-2026-0001")
-                .expectedArrivalDate(LocalDate.of(2026, 12, 20)).createdByUserId(1L).build();
+        order = draft(VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품"), 1L, "PO-2026-0001");
         order.addLine(214L, "HMC-EN-00214", "엔진오일 필터", "EA", 200, 8_400);
         order.confirm(2L, CONFIRMED_AT);
         stubOrder(order);
@@ -146,9 +145,7 @@ class PurchaseOrderReceiptServiceTest {
     @Test
     @DisplayName("DRAFT 주문은 PURCHASE_ORDER_INVALID_STATUS")
     void rejectsDraftOrder() {
-        PurchaseOrder draft = PurchaseOrder.builder().vendor(order.getVendor()).warehouseId(1L)
-                .warehouseCode("WH-HQ-001").orderNumber("PO-2026-0002").expectedArrivalDate(LocalDate.of(2026, 12, 20))
-                .createdByUserId(1L).build();
+        PurchaseOrder draft = draft(order.getVendor(), 1L, "PO-2026-0002");
         stubOrder(draft);
 
         assertError(RECEIPT_DATE, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);

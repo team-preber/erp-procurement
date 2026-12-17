@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.service;
 
+import static com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture.draft;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -243,8 +244,7 @@ class PurchaseOrderCommandServiceTest {
         }
 
         PurchaseOrder draftWithLine(LocalDate expectedArrivalDate) {
-            PurchaseOrder draft = PurchaseOrder.builder().vendor(vendor).warehouseId(1L).warehouseCode("WH-HQ-001")
-                    .orderNumber("PO-2026-0015").expectedArrivalDate(expectedArrivalDate).createdByUserId(9L).build();
+            PurchaseOrder draft = draft(vendor, 1L, "PO-2026-0015", expectedArrivalDate, 9L);
             draft.addLine(214L, "HMC-EN-00214", "엔진오일 필터", "EA", 200, 8_400);
             return draft;
         }
@@ -346,8 +346,7 @@ class PurchaseOrderCommandServiceTest {
 
         @BeforeEach
         void setUpDraft() {
-            order = PurchaseOrder.builder().vendor(vendor).warehouseId(1L).warehouseCode("WH-HQ-001")
-                    .orderNumber("PO-2026-0015").expectedArrivalDate(TODAY.plusDays(5)).createdByUserId(9L).build();
+            order = draft(vendor, 1L, "PO-2026-0015", TODAY.plusDays(5), 9L);
             order.addLine(214L, "HMC-EN-00214", "엔진오일 필터", "EA", 200, 8_400);
             given(purchaseOrderRepository.findByIdForUpdate(15L)).willReturn(Optional.of(order));
             given(warehouseReader.readNames(List.of(1L))).willReturn(Map.of(1L, "본사 중앙창고"));
