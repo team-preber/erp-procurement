@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
+import com.preber.erpprocurement.global.time.BusinessDate;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderReceiveRequest;
 import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
@@ -30,10 +31,9 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.respon
 import com.preber.erpprocurement.vendor.domain.fixture.VendorFixture;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -64,7 +64,6 @@ class PurchaseOrderConcurrencyTest {
     private static final AuthenticatedUser USER = new AuthenticatedUser(3L, "HQ_MANAGER");
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(5);
     private static final long STEP_TIMEOUT_SECONDS = 10;
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
 
     @Autowired
     private PurchaseOrderReceiptService receiptService;
@@ -86,6 +85,9 @@ class PurchaseOrderConcurrencyTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private Clock clock;
 
     @MockitoBean
     private ActorReader actorReader;
@@ -148,7 +150,8 @@ class PurchaseOrderConcurrencyTest {
     }
 
     private void receive() {
-        receiptService.receivePurchaseOrder(order.getId(), new PurchaseOrderReceiveRequest(TODAY, null), USER);
+        PurchaseOrderReceiveRequest request = new PurchaseOrderReceiveRequest(BusinessDate.today(clock), null);
+        receiptService.receivePurchaseOrder(order.getId(), request, USER);
     }
 
     private void cancel() {

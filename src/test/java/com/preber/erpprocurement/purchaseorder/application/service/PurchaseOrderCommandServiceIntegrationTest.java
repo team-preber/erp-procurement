@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
+import com.preber.erpprocurement.global.time.BusinessDate;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderLineCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
@@ -22,8 +23,7 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.respon
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -60,6 +60,9 @@ class PurchaseOrderCommandServiceIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private Clock clock;
+
     @MockitoBean
     private ActorReader actorReader;
 
@@ -77,7 +80,7 @@ class PurchaseOrderCommandServiceIntegrationTest {
         vendorId = vendorRepository.saveAndFlush(vendor("VD-" + UUID.randomUUID().toString().substring(0, 8),
                 "주문 등록 테스트 공급사", "김담당")).getId();
         request = new PurchaseOrderCreateRequest(vendorId, WAREHOUSE_ID,
-                LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1), null,
+                BusinessDate.today(clock).plusDays(1), null,
                 List.of(new PurchaseOrderLineCreateRequest(ITEM_ID, 2L, 8_400L)));
         given(warehouseReader.readActiveHqWarehouse(WAREHOUSE_ID))
                 .willReturn(new WarehouseResponse(WAREHOUSE_ID, "WH-HQ-001", "본사 중앙창고", "HQ", true));
