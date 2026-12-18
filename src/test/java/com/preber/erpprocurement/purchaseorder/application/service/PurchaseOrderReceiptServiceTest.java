@@ -101,7 +101,7 @@ class PurchaseOrderReceiptServiceTest {
     void receivesConfirmedOrder() {
         receive(RECEIPT_DATE);
 
-        verify(receiptWriter).applyReceipt(order, 3L, "전량 입고");
+        verify(receiptWriter).applyReceipt(order, "전량 입고");
         verify(purchaseOrderRepository).findByIdForUpdate(15L);
         assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
         assertThat(order.getReceiptDate()).isEqualTo(RECEIPT_DATE);
@@ -123,7 +123,7 @@ class PurchaseOrderReceiptServiceTest {
 
         receive(RECEIPT_DATE);
 
-        verify(receiptWriter, never()).applyReceipt(any(), any(), any());
+        verify(receiptWriter, never()).applyReceipt(any(), any());
         verify(purchaseOrderRepository, never()).findByIdForUpdate(any());
         assertThat(savedHistories).isEmpty();
     }
@@ -138,7 +138,7 @@ class PurchaseOrderReceiptServiceTest {
 
         receive(RECEIPT_DATE);
 
-        verify(receiptWriter, never()).applyReceipt(any(), any(), any());
+        verify(receiptWriter, never()).applyReceipt(any(), any());
         assertThat(savedHistories).isEmpty();
     }
 
@@ -178,7 +178,7 @@ class PurchaseOrderReceiptServiceTest {
             return;
         }
         assertError(receiptDate, PurchaseOrderErrorCode.RECEIPT_DATE_OUT_OF_RANGE);
-        verify(receiptWriter, never()).applyReceipt(any(), any(), any());
+        verify(receiptWriter, never()).applyReceipt(any(), any());
     }
 
     @Test
@@ -186,7 +186,7 @@ class PurchaseOrderReceiptServiceTest {
     void keepsConfirmedWhenInventoryFails() {
         doAnswer(invocation -> {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
-        }).when(receiptWriter).applyReceipt(any(), any(), any());
+        }).when(receiptWriter).applyReceipt(any(), any());
 
         assertError(RECEIPT_DATE, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.CONFIRMED);
