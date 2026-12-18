@@ -40,14 +40,14 @@ class InventoryClientTest {
         assertThat(response.getData()).isEqualTo(new WarehouseResponse(1L, "WH-HQ-001", "본사 중앙창고", "HQ", true));
     }
 
-    // 본문은 전체를 비교하므로 입고일(receiptDate)을 보내지 않는 것도 함께 확인한다.
+    // 본문은 전체를 비교하므로 입고일과 처리자 ID를 보내지 않는 것도 함께 확인한다.
     @Test
     @DisplayName("입고 반영은 멱등 키 헤더 없이 주문 ID와 모든 라인을 본문에 담는다")
     void postsReceiptWithoutIdempotencyKey() {
         stubFor(post("/internal/v1/stock-movements/purchase-receipts")
                 .withHeader("Idempotency-Key", absent())
                 .withRequestBody(equalToJson("""
-                        {"purchaseOrderId": 15, "orderNumber": "PO-2026-0001", "warehouseId": 1, "actorUserId": 3,
+                        {"purchaseOrderId": 15, "orderNumber": "PO-2026-0001", "warehouseId": 1,
                          "receiptMemo": "전량 입고", "lines": [{"lineNumber": 1, "itemId": 214, "quantity": 200}]}
                         """))
                 .willReturn(okJson("""
@@ -58,7 +58,7 @@ class InventoryClientTest {
                         """)));
 
         ErpResponse<ReceiptResultResponse> response = purchaseOrderInventoryClient.applyPurchaseReceipt(
-                new PurchaseReceiptRequest(15L, "PO-2026-0001", 1L, 3L, "전량 입고",
+                new PurchaseReceiptRequest(15L, "PO-2026-0001", 1L, "전량 입고",
                         List.of(new PurchaseReceiptLineRequest(1, 214L, 200L))));
 
         assertThat(response.getData()).isEqualTo(new ReceiptResultResponse(true, 15L, "PO-2026-0001", 1L,
