@@ -79,17 +79,17 @@ class InventoryReceiptWriterTest {
     }
 
     @Test
-    @DisplayName("주문 ID와 발주 수량 전량을 보내고 입고일과 처리자 ID는 보내지 않는다")
-    void sendsReceiptWithoutDateOrActorId() {
+    @DisplayName("주문 ID로 모든 라인을 발주 수량 전량으로 보내고 입고일은 보내지 않는다")
+    void sendsPurchaseOrderIdWithoutReceiptDate() {
         given(inventoryClient.applyPurchaseReceipt(any())).willReturn(result(fullMovements()));
 
-        receiptWriter.applyReceipt(order, "전량 입고");
+        receiptWriter.applyReceipt(order, 3L, "전량 입고");
 
-        verify(inventoryClient).applyPurchaseReceipt(new PurchaseReceiptRequest(15L, "PO-2026-0001", 1L,
+        verify(inventoryClient).applyPurchaseReceipt(new PurchaseReceiptRequest(15L, "PO-2026-0001", 1L, 3L,
                 "전량 입고",
                 List.of(new PurchaseReceiptLineRequest(1, 214L, 200L), new PurchaseReceiptLineRequest(2, 215L, 3L))));
         assertThat(PurchaseReceiptRequest.class.getRecordComponents())
-                .extracting(RecordComponent::getName).doesNotContain("receiptDate", "actorUserId");
+                .extracting(RecordComponent::getName).doesNotContain("receiptDate");
     }
 
     @Test
@@ -126,7 +126,7 @@ class InventoryReceiptWriterTest {
         given(inventoryClient.applyPurchaseReceipt(any())).willThrow(conflict);
         given(receiptReader.readReceipt(15L)).willReturn(Optional.of(result(fullMovements()).getData()));
 
-        receiptWriter.applyReceipt(order, "전량 입고");
+        receiptWriter.applyReceipt(order, 3L, "전량 입고");
 
         verify(receiptReader).readReceipt(15L);
     }
@@ -191,7 +191,7 @@ class InventoryReceiptWriterTest {
     }
 
     private void assertApplyError(PurchaseOrderErrorCode errorCode) {
-        assertThatThrownBy(() -> receiptWriter.applyReceipt(order, "전량 입고"))
+        assertThatThrownBy(() -> receiptWriter.applyReceipt(order, 3L, "전량 입고"))
                 .isInstanceOf(PurchaseOrderException.class)
                 .extracting("errorCode").isEqualTo(errorCode);
     }

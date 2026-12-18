@@ -8,6 +8,6 @@ import java.util.List;
  * @param purchaseOrderId 입고 키. Inventory가 같은 주문의 중복 반영을 막는다
  * @param orderNumber 원장의 원천 번호로 남기는 주문 번호
  */
-public record PurchaseReceiptRequest(Long purchaseOrderId, String orderNumber, Long warehouseId,
+public record PurchaseReceiptRequest(Long purchaseOrderId, String orderNumber, Long warehouseId, Long actorUserId,
                                      String receiptMemo, List<PurchaseReceiptLineRequest> lines) {
 }
