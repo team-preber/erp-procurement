@@ -55,7 +55,7 @@ public class PurchaseOrderReceiptService {
             return;
         }
         validateReceiptDate(order, request.receiptDate());
-        receiptWriter.applyReceipt(order, request.receiptMemo());
+        receiptWriter.applyReceipt(order, actor.userId(), request.receiptMemo());
         order.receive(actor.userId(), request.receiptDate(), request.receiptMemo(), clock.instant());
         historyRecorder.record(order, PurchaseOrderStatus.CONFIRMED, actor);
     }

@@ -146,7 +146,7 @@ class PurchaseOrderConcurrencyTest {
 
         assertErrorCode(failure, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
         assertThat(reloadStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
-        verify(receiptWriter, never()).applyReceipt(any(), any());
+        verify(receiptWriter, never()).applyReceipt(any(), any(), any());
     }
 
     private void receive() {

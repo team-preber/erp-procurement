@@ -38,12 +38,12 @@ public class InventoryReceiptWriter {
     private final InventoryClient inventoryClient;
     private final InventoryReceiptReader receiptReader;
 
-    public void applyReceipt(PurchaseOrder order, String receiptMemo) {
+    public void applyReceipt(PurchaseOrder order, Long actorUserId, String receiptMemo) {
         List<PurchaseReceiptLineRequest> lines = order.getLines().stream()
                 .map(line -> new PurchaseReceiptLineRequest(line.getLineNumber(), line.getItemId(), line.getQuantity()))
                 .toList();
         PurchaseReceiptRequest request = new PurchaseReceiptRequest(order.getId(), order.getOrderNumber(),
-                order.getWarehouseId(), receiptMemo, lines);
+                order.getWarehouseId(), actorUserId, receiptMemo, lines);
 
         ReceiptResultResponse result;
         try {
