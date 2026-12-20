@@ -220,17 +220,8 @@ class PurchaseOrderRepositoryTest {
     }
 
     @Nested
-    @DisplayName("주문 번호, 잠금, 상세 조회")
+    @DisplayName("잠금, 상세 조회")
     class OrderLookups {
-
-        @Test
-        @DisplayName("주문 번호 시퀀스는 호출할 때마다 1씩 늘어난다")
-        void incrementsOrderNumberSequence() {
-            long first = purchaseOrderRepository.nextOrderNumberSequence();
-            long second = purchaseOrderRepository.nextOrderNumberSequence();
-
-            assertThat(second).isEqualTo(first + 1);
-        }
 
         @Test
         @DisplayName("상세 조회는 공급사를 함께 읽는다")

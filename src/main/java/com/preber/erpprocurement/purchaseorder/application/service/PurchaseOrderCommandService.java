@@ -10,6 +10,7 @@ import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.application.actor.ActorReader;
 import com.preber.erpprocurement.purchaseorder.application.history.PurchaseOrderHistoryRecorder;
 import com.preber.erpprocurement.purchaseorder.application.item.PurchaseOrderItemReader;
+import com.preber.erpprocurement.purchaseorder.application.number.PurchaseOrderNumberGenerator;
 import com.preber.erpprocurement.purchaseorder.application.receipt.InventoryReceiptReader;
 import com.preber.erpprocurement.purchaseorder.application.warehouse.PurchaseOrderWarehouseReader;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
@@ -39,8 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PurchaseOrderCommandService {
 
-    private static final String ORDER_NUMBER_FORMAT = "PO-%d-%04d";
-
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final VendorRepository vendorRepository;
     private final PurchaseOrderHistoryRecorder historyRecorder;
@@ -48,6 +47,7 @@ public class PurchaseOrderCommandService {
     private final PurchaseOrderItemReader itemReader;
     private final PurchaseOrderWarehouseReader warehouseReader;
     private final InventoryReceiptReader receiptReader;
+    private final PurchaseOrderNumberGenerator numberGenerator;
     private final Clock clock;
 
     // 원격 검증과 작업자 조회를 모두 마친 뒤 번호를 발급하고 저장한다. 검증이 실패하면 번호도 쓰지 않는다.
@@ -72,7 +72,7 @@ public class PurchaseOrderCommandService {
                 .vendor(vendor)
                 .warehouseId(warehouse.id())
                 .warehouseCode(warehouse.code())
-                .orderNumber(nextOrderNumber(today))
+                .orderNumber(numberGenerator.generate(today))
                 .expectedArrivalDate(request.expectedArrivalDate())
                 .memo(request.memo())
                 .createdByUserId(actor.userId())
@@ -163,11 +163,6 @@ public class PurchaseOrderCommandService {
         if (status != expected) {
             throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
         }
-    }
-
-    // 연도는 서울 기준 발급 시점이다. 일련번호는 전체 시퀀스라 해가 바뀌어도 이어진다.
-    private String nextOrderNumber(LocalDate today) {
-        return ORDER_NUMBER_FORMAT.formatted(today.getYear(), purchaseOrderRepository.nextOrderNumberSequence());
     }
 
     private static void validateDistinctItems(List<PurchaseOrderLineCreateRequest> lines) {
