@@ -79,19 +79,14 @@ public class PurchaseOrderController {
             summary = "구매 주문 KPI 조회",
             description = """
                     - 허용 권한: ADMIN, HQ_MANAGER, HQ_STAFF
-                    - 목록 상단 카드에 쓰는 건수다. 공급사, 창고, 등록 기간 조건만 적용한다
-                    - 기간을 생략하면 서울 기준 오늘을 포함한 최근 90일이다
+                    - 목록 상단 카드에 쓰는 건수다. 공급사, 창고 조건만 적용한다
+                    - 등록일과 관계없이 전체 기간을 센다. 목록의 기본 기간(최근 90일)과 다르다
+                    - 호출 서비스: Inventory (본사 대시보드 KPI, 조건 없이 호출). 응답 필드나 집계 기준을 바꾸면 대시보드 숫자가 바뀐다
                     - 전체는 취소 주문을 뺀 건수이고, 확정 건수에는 지연 주문이 포함된다
                     """
     )
     @ApiResponse(responseCode = "200", description = "조회 성공")
-    @ApiResponse(
-            responseCode = "400",
-            description = """
-                    - INVALID_INPUT_VALUE: 잘못된 입력 값 (형식, ID가 양수가 아님)
-                    - INVALID_DATE_RANGE: 기간 한쪽만 지정, 시작일이 종료일보다 뒤, 365일 초과
-                    """
-    )
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT_VALUE: 잘못된 입력 값 (형식, ID가 양수가 아님)")
     @HqRoles
     @GetMapping("/overview")
     public ErpResponse<PurchaseOrderOverviewResponse> getOverview(

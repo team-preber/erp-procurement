@@ -180,29 +180,19 @@ class PurchaseOrderServiceTest {
     class Overview {
 
         @Test
-        @DisplayName("기간을 생략하면 최근 90일로 세고 상태와 검색어 조건은 넣지 않는다")
-        void appliesDefaultPeriod() {
+        @DisplayName("등록일과 관계없이 전체 기간으로 세고 공급사, 창고 조건만 넣는다")
+        void countsAllPeriod() {
             given(purchaseOrderRepository.countOverview(any())).willReturn(new PurchaseOrderOverviewCountsQueryDto(6, 2, 3, 1));
 
             PurchaseOrderOverviewResponse response =
-                    service.getOverview(new PurchaseOrderOverviewRequest(1L, 2L, null, null));
+                    service.getOverview(new PurchaseOrderOverviewRequest(1L, 2L));
 
             ArgumentCaptor<PurchaseOrderSearchCondition> captor =
                     ArgumentCaptor.forClass(PurchaseOrderSearchCondition.class);
             org.mockito.Mockito.verify(purchaseOrderRepository).countOverview(captor.capture());
             assertThat(captor.getValue()).isEqualTo(new PurchaseOrderSearchCondition(null, null, 1L, null, 2L,
-                    CreatedPeriod.resolve(null, null, TODAY), null, TODAY));
+                    null, null, TODAY));
             assertThat(response).isEqualTo(new PurchaseOrderOverviewResponse(6, 2, 3, 1));
-        }
-
-        @Test
-        @DisplayName("기간 한쪽만 지정하면 INVALID_DATE_RANGE")
-        void rejectsHalfOpenPeriod() {
-            assertThatThrownBy(() -> service.getOverview(
-                    new PurchaseOrderOverviewRequest(null, null, LocalDate.of(2026, 12, 1), null)))
-                    .isInstanceOf(PurchaseOrderException.class)
-                    .extracting("errorCode").isEqualTo(PurchaseOrderErrorCode.INVALID_DATE_RANGE);
-            verifyNoInteractions(purchaseOrderRepository);
         }
     }
 

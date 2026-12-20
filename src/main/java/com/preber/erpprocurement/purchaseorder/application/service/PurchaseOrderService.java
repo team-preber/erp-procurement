@@ -93,12 +93,10 @@ public class PurchaseOrderService {
                 currentQuantities);
     }
 
-    // KPI는 기간을 항상 적용한다. 주문 번호 검색이 없으므로 기본 기간을 뺄 경우가 없다.
+    // KPI 카드는 주문의 현재 상태를 세므로 등록 기간으로 거르지 않는다. 오래전에 확정된 지연 주문도 빠지지 않아야 한다.
     public PurchaseOrderOverviewResponse getOverview(PurchaseOrderOverviewRequest request) {
-        LocalDate today = BusinessDate.today(clock);
-        CreatedPeriod period = CreatedPeriod.resolve(request.from(), request.to(), today);
         PurchaseOrderSearchCondition condition = new PurchaseOrderSearchCondition(null, null, request.vendorId(),
-                null, request.warehouseId(), period, null, today);
+                null, request.warehouseId(), null, null, BusinessDate.today(clock));
         return PurchaseOrderOverviewResponse.from(purchaseOrderRepository.countOverview(condition));
     }
 

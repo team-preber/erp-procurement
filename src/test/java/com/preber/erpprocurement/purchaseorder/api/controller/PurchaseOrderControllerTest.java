@@ -231,7 +231,7 @@ class PurchaseOrderControllerTest {
             assertThat(result).hasStatus(HttpStatus.OK);
             assertThat(result).bodyJson().extractingPath("$.data.totalCount").isEqualTo(6);
             assertThat(result).bodyJson().extractingPath("$.data.overdueCount").isEqualTo(1);
-            verify(purchaseOrderService).getOverview(new PurchaseOrderOverviewRequest(null, 1L, null, null));
+            verify(purchaseOrderService).getOverview(new PurchaseOrderOverviewRequest(null, 1L));
         }
 
         @Test
