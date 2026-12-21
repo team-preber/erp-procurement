@@ -36,10 +36,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** 구매 주문 조회 (목록, 현황, 상세, 창고별 진행 중 주문) */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class PurchaseOrderService {
+public class PurchaseOrderQueryService {
 
     // 취소 주문은 기본 목록에서 뺀다.
     private static final List<PurchaseOrderStatus> DEFAULT_STATUSES =
