@@ -19,6 +19,7 @@ import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.application.actor.ActorReader;
 import com.preber.erpprocurement.purchaseorder.application.history.PurchaseOrderHistoryRecorder;
 import com.preber.erpprocurement.purchaseorder.application.item.PurchaseOrderItemReader;
+import com.preber.erpprocurement.purchaseorder.application.number.PurchaseOrderNumberGenerator;
 import com.preber.erpprocurement.purchaseorder.application.receipt.InventoryReceiptReader;
 import com.preber.erpprocurement.purchaseorder.application.warehouse.PurchaseOrderWarehouseReader;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
@@ -74,6 +75,7 @@ class PurchaseOrderCommandServiceTest {
     @Mock PurchaseOrderItemReader itemReader;
     @Mock PurchaseOrderWarehouseReader warehouseReader;
     @Mock InventoryReceiptReader receiptReader;
+    @Mock PurchaseOrderNumberGenerator numberGenerator;
 
     PurchaseOrderCommandService service;
     Vendor vendor;
@@ -83,7 +85,7 @@ class PurchaseOrderCommandServiceTest {
     void setUp() {
         service = new PurchaseOrderCommandService(purchaseOrderRepository, vendorRepository,
                 new PurchaseOrderHistoryRecorder(purchaseOrderHistoryRepository), actorReader, itemReader,
-                warehouseReader, receiptReader, Clock.fixed(NOW, ZoneOffset.UTC));
+                warehouseReader, receiptReader, numberGenerator, Clock.fixed(NOW, ZoneOffset.UTC));
         vendor = VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품");
         given(purchaseOrderHistoryRepository.save(any())).willAnswer(invocation -> {
             savedHistories.add(invocation.getArgument(0));
@@ -102,7 +104,7 @@ class PurchaseOrderCommandServiceTest {
             given(vendorRepository.findById(1L)).willReturn(Optional.of(vendor));
             given(warehouseReader.readActiveHqWarehouse(1L)).willReturn(HQ);
             given(itemReader.readActiveItems(anyCollection())).willReturn(Map.of(214L, FILTER, 215L, AIR));
-            given(purchaseOrderRepository.nextOrderNumberSequence()).willReturn(7L);
+            given(numberGenerator.generate(TODAY)).willReturn("PO-2026-0007");
         }
 
         PurchaseOrderCreateRequest request(LocalDate expectedArrivalDate,
