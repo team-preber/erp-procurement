@@ -43,7 +43,8 @@ public class PurchaseOrderService {
 
     // 취소 주문은 기본 목록에서 뺀다.
     private static final List<PurchaseOrderStatus> DEFAULT_STATUSES =
-            List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVED);
+            List.of(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVING,
+                    PurchaseOrderStatus.RECEIVED);
     private static final SortSpec<PurchaseOrderSortField> DEFAULT_SORT =
             new SortSpec<>(PurchaseOrderSortField.CREATED_AT, Sort.Direction.DESC);
 

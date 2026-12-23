@@ -11,7 +11,7 @@ public record PurchaseOrderOverviewResponse(
         @Schema(description = "확정 대기(DRAFT) 주문 수", example = "5")
         long draftCount,
 
-        @Schema(description = "확정(CONFIRMED) 주문 수, 지연 포함", example = "12")
+        @Schema(description = "확정(CONFIRMED)과 입고 처리 중(RECEIVING) 주문 수, 지연 포함", example = "12")
         long confirmedCount,
 
         @Schema(description = "지연 주문 수 (CONFIRMED이고 입고 예정일이 서울 기준 오늘 이전)", example = "2")

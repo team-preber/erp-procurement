@@ -120,7 +120,7 @@ class PurchaseOrderControllerAuthorizationTest {
         MvcTestResult result = call(endpoint, TOKENS.validToken(role));
 
         if (allowed) {
-            assertThat(result.getResponse().getStatus()).isIn(200, 201);
+            assertThat(result.getResponse().getStatus()).isIn(200, 201, 202);
             return;
         }
         assertForbidden(result);

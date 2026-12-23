@@ -10,6 +10,7 @@ import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpcommon.web.request.SortSpec;
 import com.preber.erpprocurement.global.config.JpaAuditingConfig;
 import com.preber.erpprocurement.global.time.BusinessDate;
+import com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderOverviewCountsQueryDto;
@@ -538,6 +539,27 @@ class PurchaseOrderRepositorySearchTest {
                     new PurchaseOrderSearchCondition(null, null, null, null, 7L, null, null, TODAY));
 
             assertThat(counts).isEqualTo(new PurchaseOrderOverviewCountsQueryDto(6, 2, 3, 1));
+        }
+
+        @Test
+        @DisplayName("입고 처리 중인 주문은 확정으로 세고 지연으로는 세지 않으며, 상태 정렬에서 확정과 입고 사이에 온다")
+        void countsAndSortsReceivingOrder() {
+            Vendor vendor = vendorRepository.save(vendor("VD-RCV", "입고공급", "김담당"));
+            Instant confirmedAt = Instant.parse("2026-12-01T00:00:00Z");
+            purchaseOrderRepository.saveAll(List.of(
+                    PurchaseOrderFixture.received(vendor, 8L, "PO-RCV-3", confirmedAt, LocalDate.of(2026, 12, 2)),
+                    PurchaseOrderFixture.receiving(vendor, 8L, "PO-RCV-2", confirmedAt),
+                    PurchaseOrderFixture.confirmed(vendor, 8L, "PO-RCV-1", confirmedAt)));
+            // 예정일(2026-12-20)이 지난 날을 기준으로 조회한다.
+            PurchaseOrderSearchCondition condition = new PurchaseOrderSearchCondition(null, null, null, null, 8L,
+                    null, null, LocalDate.of(2026, 12, 25));
+
+            assertThat(purchaseOrderRepository.countOverview(condition))
+                    .isEqualTo(new PurchaseOrderOverviewCountsQueryDto(3, 0, 2, 1));
+            assertThat(purchaseOrderRepository.search(condition,
+                    new SortSpec<>(PurchaseOrderSortField.STATUS, Sort.Direction.ASC), PageRequest.of(0, 10)))
+                    .extracting(row -> row.purchaseOrder().getOrderNumber())
+                    .containsExactly("PO-RCV-1", "PO-RCV-2", "PO-RCV-3");
         }
 
         @Test

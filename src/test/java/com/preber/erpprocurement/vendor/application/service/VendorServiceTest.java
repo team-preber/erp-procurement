@@ -224,9 +224,11 @@ class VendorServiceTest {
             given(purchaseOrderRepository.countByStatusForVendor(4L)).willReturn(List.of(
                     new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.DRAFT, 1L),
                     new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.CONFIRMED, 2L),
+                    new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.RECEIVING, 1L),
                     new PurchaseOrderStatusCountQueryDto(PurchaseOrderStatus.CANCELED, 3L)));
             given(purchaseOrderRepository.sumAmountByVendorAndStatusIn(4L,
-                    EnumSet.of(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVED))).willReturn(3_964_000L);
+                    EnumSet.of(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVING, PurchaseOrderStatus.RECEIVED)))
+                    .willReturn(3_964_000L);
             given(purchaseOrderRepository.findLastConfirmedAtByVendorId(4L)).willReturn(MAY_23);
             givenCategories(dongbang, List.of(20L), new CategoryNames(Map.of(20L, "전장")));
 
@@ -234,8 +236,8 @@ class VendorServiceTest {
 
             assertThat(response.orderEmail()).isEqualTo("order@example.co.kr");
             assertThat(response.categories()).containsExactly(VendorCategoryResponse.of(20L, "전장"));
-            assertThat(response.summary()).isEqualTo(new VendorTransactionSummaryResponse(6, 3_964_000L, 3, MAY_23,
-                    new VendorTransactionSummaryResponse.StatusCounts(1, 2, 0, 3)));
+            assertThat(response.summary()).isEqualTo(new VendorTransactionSummaryResponse(7, 3_964_000L, 4, MAY_23,
+                    new VendorTransactionSummaryResponse.StatusCounts(1, 2, 1, 0, 3)));
         }
 
         @Test

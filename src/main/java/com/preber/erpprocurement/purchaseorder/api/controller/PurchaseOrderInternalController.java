@@ -35,7 +35,7 @@ public class PurchaseOrderInternalController {
                     - 호출 서비스: Inventory (창고 비활성화 검증)
                     - 인증: 호출 서비스가 전달한 사용자 액세스 토큰
                     - 허용 권한: ADMIN, HQ_MANAGER, HQ_STAFF, BRANCH_MANAGER, BRANCH_STAFF
-                    - 진행 중은 DRAFT(확정 대기)와 CONFIRMED(확정) 상태다
+                    - 진행 중은 DRAFT(확정 대기), CONFIRMED(확정), RECEIVING(입고 처리 중) 상태다
                     - 창고 존재 여부는 확인하지 않으며 주문이 없으면 false를 반환한다
                     """
     )

@@ -21,7 +21,6 @@ public enum PurchaseOrderErrorCode implements ErrorCode {
     // Receipt
     RECEIPT_DATE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "RECEIPT_DATE_OUT_OF_RANGE", "입고 일자는 확정일부터 오늘까지 지정할 수 있습니다."),
     PURCHASE_ORDER_ALREADY_RECEIVED(HttpStatus.CONFLICT, "PURCHASE_ORDER_ALREADY_RECEIVED", "재고에 입고가 반영된 주문은 취소할 수 없습니다."),
-    PURCHASE_ORDER_RECEIPT_CONFLICT(HttpStatus.CONFLICT, "PURCHASE_ORDER_RECEIPT_CONFLICT", "재고에 반영된 입고 내용이 주문과 다릅니다."),
 
     // Vendor
     VENDOR_NOT_FOUND(HttpStatus.NOT_FOUND, "VENDOR_NOT_FOUND", "공급사를 찾을 수 없습니다."),

@@ -4,10 +4,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
@@ -17,7 +14,6 @@ import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderRece
 import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.application.actor.ActorReader;
 import com.preber.erpprocurement.purchaseorder.application.receipt.InventoryReceiptReader;
-import com.preber.erpprocurement.purchaseorder.application.receipt.InventoryReceiptWriter;
 import com.preber.erpprocurement.purchaseorder.application.warehouse.PurchaseOrderWarehouseReader;
 import com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
@@ -27,7 +23,6 @@ import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHi
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import com.preber.erpprocurement.vendor.domain.fixture.VendorFixture;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
@@ -98,17 +93,12 @@ class PurchaseOrderConcurrencyTest {
     @MockitoBean
     private InventoryReceiptReader receiptReader;
 
-    @MockitoBean
-    private InventoryReceiptWriter receiptWriter;
-
     private Vendor vendor;
     private PurchaseOrder order;
 
     @BeforeEach
     void setUp() {
         given(actorReader.read(any())).willReturn(new Actor(3L, "이정민", ActorRole.HQ_MANAGER));
-        given(warehouseReader.readActiveHqWarehouse(anyLong()))
-                .willReturn(new WarehouseResponse(1L, "WH-HQ-001", "본사 중앙창고", "HQ", true));
         given(warehouseReader.readNames(any())).willReturn(Map.of());
         given(receiptReader.hasReceipt(any())).willReturn(false);
 
@@ -122,6 +112,8 @@ class PurchaseOrderConcurrencyTest {
 
     @AfterEach
     void tearDown() {
+        jdbcTemplate.update("DELETE FROM outbox_events WHERE aggregate_id = ?", order.getId());
+        jdbcTemplate.update("DELETE FROM saga_instances WHERE aggregate_id = ?", order.getId());
         jdbcTemplate.update("DELETE FROM purchase_order_histories WHERE purchase_order_id = ?", order.getId());
         jdbcTemplate.update("DELETE FROM purchase_order_lines WHERE purchase_order_id = ?", order.getId());
         jdbcTemplate.update("DELETE FROM purchase_orders WHERE id = ?", order.getId());
@@ -129,24 +121,40 @@ class PurchaseOrderConcurrencyTest {
     }
 
     @Test
-    @DisplayName("입고 중에 취소하면 기다렸다가 이미 입고되어 실패한다")
-    void cancelWaitsForReceiveAndFailsAfterReceived() throws Exception {
+    @DisplayName("입고 접수 중에 취소하면 기다렸다가 입고 처리 중이라 실패한다")
+    void cancelWaitsForReceiveAndFailsWhileReceiving() throws Exception {
         Throwable failure = runWhileHolding(this::receive, this::cancel);
 
         assertErrorCode(failure, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
-        assertThat(reloadStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
+        assertThat(reloadStatus()).isEqualTo(PurchaseOrderStatus.RECEIVING);
         assertThat(purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(order.getId()))
-                .extracting("newStatus").containsExactly(PurchaseOrderStatus.RECEIVED);
+                .extracting("newStatus").containsExactly(PurchaseOrderStatus.RECEIVING);
+        assertThat(commandCount()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("취소 중에 입고하면 기다렸다가 이미 취소되어 실패하고 재고에 반영하지 않는다")
+    @DisplayName("취소 중에 입고하면 기다렸다가 이미 취소되어 실패하고 입고 명령을 보내지 않는다")
     void receiveWaitsForCancelAndFailsAfterCanceled() throws Exception {
         Throwable failure = runWhileHolding(this::cancel, this::receive);
 
         assertErrorCode(failure, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
         assertThat(reloadStatus()).isEqualTo(PurchaseOrderStatus.CANCELED);
-        verify(receiptWriter, never()).applyReceipt(any(), any(), any());
+        assertThat(commandCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("입고를 동시에 두 번 요청하면 명령은 한 번만 보내고 둘 다 성공한다")
+    void acceptsConcurrentReceiveOnce() throws Exception {
+        Throwable failure = runWhileHolding(this::receive, this::receive);
+
+        assertThat(failure).isNull();
+        assertThat(reloadStatus()).isEqualTo(PurchaseOrderStatus.RECEIVING);
+        assertThat(commandCount()).isEqualTo(1);
+    }
+
+    private long commandCount() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE aggregate_id = ?", Long.class,
+                order.getId());
     }
 
     private void receive() {

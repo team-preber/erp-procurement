@@ -400,6 +400,16 @@ class PurchaseOrderCommandServiceTest {
         }
 
         @Test
+        @DisplayName("입고 처리 중인 주문은 취소할 수 없다")
+        void rejectsReceivingOrder() {
+            order.confirm(2L, NOW);
+            order.startReceiving();
+
+            assertError(REQUEST, PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVING);
+        }
+
+        @Test
         @DisplayName("확정 주문의 입고가 재고에 반영돼 있으면 PURCHASE_ORDER_ALREADY_RECEIVED")
         void rejectsConfirmedWhenReceiptExists() {
             order.confirm(2L, NOW);

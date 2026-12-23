@@ -107,13 +107,13 @@ class PurchaseOrderServiceTest {
         }
 
         @Test
-        @DisplayName("조건을 생략하면 최근 90일의 DRAFT, CONFIRMED, RECEIVED 주문을 찾는다")
+        @DisplayName("조건을 생략하면 최근 90일의 DRAFT, CONFIRMED, RECEIVING, RECEIVED 주문을 찾는다")
         void appliesDefaultPeriodAndStatuses() {
             service.getPurchaseOrders(request(null, null, null));
 
             PurchaseOrderSearchCondition condition = searchedCondition();
             assertThat(condition.statuses()).containsExactly(PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.CONFIRMED,
-                    PurchaseOrderStatus.RECEIVED);
+                    PurchaseOrderStatus.RECEIVING, PurchaseOrderStatus.RECEIVED);
             assertThat(condition.createdPeriod()).isEqualTo(CreatedPeriod.resolve(null, null, TODAY));
             assertThat(condition.today()).isEqualTo(TODAY);
         }
@@ -249,6 +249,30 @@ class PurchaseOrderServiceTest {
                 assertThat(line.currentQuantity()).isEqualTo(212L);
             });
             assertThat(response.stockUnavailable()).isFalse();
+        }
+
+        @Test
+        @DisplayName("입고가 거절돼 CONFIRMED로 돌아와도 확정자는 처음 확정한 사람이고 거절 사유를 보여준다")
+        void keepsConfirmerAfterRejectedReceiving() {
+            order = withLine(draft(VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품"), 1L, "PO-2026-0001"),
+                    214L, "EA", 200, 8_400);
+            order.confirm(2L, AT);
+            order.startReceiving();
+            order.rejectReceiving("비활성 창고의 재고는 변경할 수 없습니다.");
+            PurchaseOrderHistory rejected = PurchaseOrderHistory.builder().purchaseOrder(order)
+                    .previousStatus(PurchaseOrderStatus.RECEIVING).newStatus(PurchaseOrderStatus.CONFIRMED)
+                    .actorUserId(3L).actorName("이정민").actorRole(ActorRole.HQ_STAFF).build();
+            given(purchaseOrderRepository.findWithVendorById(15L)).willReturn(Optional.of(order));
+            given(purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(15L))
+                    .willReturn(List.of(rejected,
+                            history(PurchaseOrderStatus.RECEIVING, 3L, "이정민", ActorRole.HQ_STAFF),
+                            history(PurchaseOrderStatus.CONFIRMED, 2L, "김영희", ActorRole.HQ_MANAGER),
+                            history(PurchaseOrderStatus.DRAFT, 1L, "박철수", ActorRole.HQ_STAFF)));
+
+            PurchaseOrderDetailResponse response = service.getPurchaseOrder(15L);
+
+            assertThat(response.confirmedByName()).isEqualTo("김영희");
+            assertThat(response.receiptFailureReason()).isEqualTo("비활성 창고의 재고는 변경할 수 없습니다.");
         }
 
         @Test

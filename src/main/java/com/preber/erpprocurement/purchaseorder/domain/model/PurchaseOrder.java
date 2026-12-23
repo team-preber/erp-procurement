@@ -84,6 +84,10 @@ public class PurchaseOrder extends BaseTimeEntity {
     @Column(name = "received_at")
     private Instant receivedAt;
 
+    // 마지막 입고가 거절된 사유. 다시 입고를 접수하면 비운다.
+    @Column(name = "receipt_failure_reason", columnDefinition = "TEXT")
+    private String receiptFailureReason;
+
     @Column(name = "canceled_at")
     private Instant canceledAt;
 
@@ -134,9 +138,26 @@ public class PurchaseOrder extends BaseTimeEntity {
         this.confirmedAt = confirmedAt;
     }
 
-    // 부분 입고는 없다. CONFIRMED 주문의 모든 라인을 발주 수량 전량으로 한 번에 입고한다.
-    public void receive(Long userId, LocalDate receiptDate, String receiptMemo, Instant receivedAt) {
+    public void startReceiving() {
         validateStatus(PurchaseOrderStatus.CONFIRMED);
+        this.status = PurchaseOrderStatus.RECEIVING;
+        this.receiptFailureReason = null;
+    }
+
+    // 재고에 반영되지 않은 것이 확인됐을 때만 되돌린다.
+    public void rejectReceiving(String reason) {
+        validateStatus(PurchaseOrderStatus.RECEIVING);
+        this.status = PurchaseOrderStatus.CONFIRMED;
+        this.receiptFailureReason = reason;
+    }
+
+    // 부분 입고는 없다. 주문의 모든 라인을 발주 수량 전량으로 한 번에 입고한다.
+    // 거절로 되돌린 뒤에도 재고에 반영됐다는 결과가 늦게 올 수 있어 CONFIRMED에서도 입고할 수 있다.
+    public void receive(Long userId, LocalDate receiptDate, String receiptMemo, Instant receivedAt) {
+        if (status != PurchaseOrderStatus.RECEIVING && status != PurchaseOrderStatus.CONFIRMED) {
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_INVALID_STATUS);
+        }
+        this.receiptFailureReason = null;
         this.status = PurchaseOrderStatus.RECEIVED;
         this.receivedByUserId = userId;
         this.receiptDate = receiptDate;
