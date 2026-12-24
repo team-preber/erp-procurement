@@ -3,6 +3,7 @@ package com.preber.erpprocurement.purchaseorder.application.saga;
 import com.preber.erpcommon.saga.SagaDeadlineHandler;
 import com.preber.erpcommon.saga.SagaInstance;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "erp.procurement.stock-saga.enabled", havingValue = "true")
 public class PurchaseOrderReceivingDeadlineHandler implements SagaDeadlineHandler {
 
     private final PurchaseOrderReceivingSaga receivingSaga;

@@ -84,15 +84,16 @@ public class PurchaseOrderQueryService {
 
     // 작업자는 이력의 스냅샷으로 채우므로 User를 부르지 않는다. 재고 조회 실패는 상세를 막지 않는다.
     public PurchaseOrderDetailResponse getPurchaseOrder(Long purchaseOrderId) {
-        PurchaseOrder order = purchaseOrderRepository.findWithVendorById(purchaseOrderId)
-                .orElseThrow(() -> new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_NOT_FOUND));
-        List<PurchaseOrderHistory> histories =
-                purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(purchaseOrderId);
+        PurchaseOrder order = findWithVendor(purchaseOrderId);
         String warehouseName = warehouseReader.readNames(List.of(order.getWarehouseId())).get(order.getWarehouseId());
         Optional<Map<Long, Long>> currentQuantities = stockReader.readCurrentQuantities(order.getWarehouseId(),
                 order.getLines().stream().map(PurchaseOrderLine::getItemId).toList());
-        return PurchaseOrderDetailResponse.of(order, warehouseName, BusinessDate.today(clock), histories,
-                currentQuantities);
+        return toDetail(order, warehouseName, currentQuantities);
+    }
+
+    // 입고 접수 응답용 상세. Inventory가 멈춰 있어도 접수 결과를 돌려주도록 창고명과 현재고를 조회하지 않고 비운다.
+    public PurchaseOrderDetailResponse getAcceptedPurchaseOrder(Long purchaseOrderId) {
+        return toDetail(findWithVendor(purchaseOrderId), null, Optional.empty());
     }
 
     // KPI 카드는 주문의 현재 상태를 세므로 등록 기간으로 거르지 않는다. 오래전에 확정된 지연 주문도 빠지지 않아야 한다.
@@ -100,6 +101,19 @@ public class PurchaseOrderQueryService {
         PurchaseOrderSearchCondition condition = new PurchaseOrderSearchCondition(null, null, request.vendorId(),
                 null, request.warehouseId(), null, null, BusinessDate.today(clock));
         return PurchaseOrderOverviewResponse.from(purchaseOrderRepository.countOverview(condition));
+    }
+
+    private PurchaseOrder findWithVendor(Long purchaseOrderId) {
+        return purchaseOrderRepository.findWithVendorById(purchaseOrderId)
+                .orElseThrow(() -> new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_NOT_FOUND));
+    }
+
+    private PurchaseOrderDetailResponse toDetail(PurchaseOrder order, String warehouseName,
+                                                 Optional<Map<Long, Long>> currentQuantities) {
+        List<PurchaseOrderHistory> histories =
+                purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(order.getId());
+        return PurchaseOrderDetailResponse.of(order, warehouseName, BusinessDate.today(clock), histories,
+                currentQuantities);
     }
 
     // SortParser는 정렬 생략 시 오름차순이므로 생략한 경우만 최신순 기본값을 직접 쓴다.

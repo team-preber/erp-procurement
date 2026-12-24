@@ -10,7 +10,9 @@ import com.preber.erpcommon.testsupport.container.EnableKafkaTestContainer;
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import com.preber.erpprocurement.global.time.BusinessDate;
+import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderDetailResponse;
 import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
 import com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
@@ -43,6 +45,7 @@ import org.springframework.kafka.core.ConsumerFactory;
 
 /** 실제 PostgreSQL과 Kafka로 입고 Saga를 검증한다. Inventory의 결과는 테스트가 답장 토픽에 직접 보낸다. */
 @SpringBootTest(properties = {
+        "erp.procurement.stock-saga.enabled=true",
         "spring.kafka.listener.auto-startup=true",
         "erp.outbox.relay.enabled=true",
         "erp.outbox.poll-interval=100ms",
@@ -62,6 +65,8 @@ class PurchaseOrderReceivingSagaTest {
 
     @Autowired
     private PurchaseOrderReceivingSaga receivingSaga;
+    @Autowired
+    private PurchaseOrderQueryService queryService;
     @Autowired
     private PurchaseOrderRepository purchaseOrderRepository;
     @Autowired
@@ -117,6 +122,19 @@ class PurchaseOrderReceivingSagaTest {
                 "topic", "erp.inventory.commands", "event_type", "InboundRequested",
                 "aggregate_type", "PurchaseOrder", "correlation_id", sagaId, "order_id", orderId.toString(),
                 "warehouse_id", "1", "actor_id", "3", "memo", "전량 입고", "sku", "SKU-214", "quantity", "200"));
+    }
+
+    @Test
+    @DisplayName("Inventory가 실행 중이 아니어도 접수한 주문의 상세를 돌려준다")
+    void returnsAcceptedDetailWithoutInventory() {
+        start();
+
+        PurchaseOrderDetailResponse detail = queryService.getAcceptedPurchaseOrder(orderId);
+
+        assertThat(detail.status()).isEqualTo(PurchaseOrderStatus.RECEIVING);
+        assertThat(detail.vendorName()).isEqualTo("입고공급");
+        assertThat(detail.lines()).hasSize(1);
+        assertThat(detail.stockUnavailable()).isTrue();
     }
 
     @Test

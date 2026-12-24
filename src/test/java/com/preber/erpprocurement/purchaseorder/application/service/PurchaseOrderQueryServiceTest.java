@@ -58,6 +58,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -209,6 +210,7 @@ class PurchaseOrderQueryServiceTest {
         void setUpReceivedOrder() {
             order = withLine(draft(VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품"), 1L, "PO-2026-0001"),
                     214L, "EA", 200, 8_400);
+            ReflectionTestUtils.setField(order, "id", 15L);
             order.confirm(2L, AT);
             order.receive(3L, LocalDate.of(2026, 12, 3), "전량 입고", AT);
             histories = List.of(
@@ -225,6 +227,18 @@ class PurchaseOrderQueryServiceTest {
         PurchaseOrderHistory history(PurchaseOrderStatus status, Long userId, String name, ActorRole role) {
             return PurchaseOrderHistory.builder().purchaseOrder(order).newStatus(status).actorUserId(userId)
                     .actorName(name).actorRole(role).build();
+        }
+
+        @Test
+        @DisplayName("입고 접수 응답용 상세는 Inventory를 부르지 않고 창고명과 현재고를 비운다")
+        void returnsAcceptedDetailWithoutInventory() {
+            PurchaseOrderDetailResponse detail = service.getAcceptedPurchaseOrder(15L);
+
+            assertThat(detail.id()).isEqualTo(15L);
+            assertThat(detail.warehouseName()).isNull();
+            assertThat(detail.stockUnavailable()).isTrue();
+            assertThat(detail.lines()).singleElement().extracting("currentQuantity").isNull();
+            verifyNoInteractions(warehouseReader, stockReader);
         }
 
         @Test
@@ -256,6 +270,7 @@ class PurchaseOrderQueryServiceTest {
         void keepsConfirmerAfterRejectedReceiving() {
             order = withLine(draft(VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품"), 1L, "PO-2026-0001"),
                     214L, "EA", 200, 8_400);
+            ReflectionTestUtils.setField(order, "id", 15L);
             order.confirm(2L, AT);
             order.startReceiving();
             order.rejectReceiving("비활성 창고의 재고는 변경할 수 없습니다.");

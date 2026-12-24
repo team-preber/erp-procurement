@@ -26,11 +26,10 @@ import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
 import com.preber.erpcommon.web.response.PageResponse;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderReceiveResponse;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCreateService;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiving;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderReceiveRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
@@ -86,7 +85,7 @@ class PurchaseOrderControllerTest {
     PurchaseOrderCommandService purchaseOrderCommandService;
 
     @MockitoBean
-    PurchaseOrderReceiptService purchaseOrderReceiptService;
+    PurchaseOrderReceiving purchaseOrderReceiving;
 
     MockMvcTester.MockMvcRequestBuilder withToken(MockMvcTester.MockMvcRequestBuilder request) {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN_TOKEN);
@@ -334,20 +333,39 @@ class PurchaseOrderControllerTest {
             return postJson(URI + "/15/receive", body);
         }
 
-        @Test
-        @DisplayName("입고를 접수하면 상세를 읽지 않고 현재 상태를 202로 반환한다")
-        void returnsAcceptedStatus() {
-            given(purchaseOrderReceiptService.receivePurchaseOrder(eq(15L),
+        void givenReceived(PurchaseOrderStatus status) {
+            given(purchaseOrderReceiving.receivePurchaseOrder(eq(15L),
                     eq(new PurchaseOrderReceiveRequest(LocalDate.of(2026, 12, 12), "전량 입고")), eq(ADMIN)))
-                    .willReturn(new PurchaseOrderReceiveResponse(15L, PurchaseOrderStatus.RECEIVING));
+                    .willReturn(status);
+        }
+
+        @Test
+        @DisplayName("입고를 마치면 상세를 200으로 반환한다")
+        void returnsDetailAfterReceive() {
+            givenReceived(PurchaseOrderStatus.RECEIVED);
+            given(purchaseOrderQueryService.getPurchaseOrder(15L)).willReturn(DETAIL);
+
+            MvcTestResult result = receive("""
+                    {"receiptDate": "2026-12-12", "receiptMemo": "전량 입고"}
+                    """);
+
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result).bodyJson().extractingPath("$.data.orderNumber").isEqualTo("PO-2026-0001");
+        }
+
+        @Test
+        @DisplayName("입고를 접수하면 Inventory를 조회하지 않는 상세를 202로 반환한다")
+        void returnsAcceptedDetail() {
+            givenReceived(PurchaseOrderStatus.RECEIVING);
+            given(purchaseOrderQueryService.getAcceptedPurchaseOrder(15L)).willReturn(DETAIL);
 
             MvcTestResult result = receive("""
                     {"receiptDate": "2026-12-12", "receiptMemo": "전량 입고"}
                     """);
 
             assertThat(result).hasStatus(HttpStatus.ACCEPTED);
-            assertThat(result).bodyJson().extractingPath("$.data.id").isEqualTo(15);
-            assertThat(result).bodyJson().extractingPath("$.data.status").isEqualTo("RECEIVING");
+            assertThat(result).bodyJson().extractingPath("$.data.orderNumber").isEqualTo("PO-2026-0001");
+            assertThat(result).bodyJson().extractingPath("$.data.lines").asArray().isNotEmpty();
             verify(purchaseOrderQueryService, never()).getPurchaseOrder(any());
         }
 
@@ -359,7 +377,7 @@ class PurchaseOrderControllerTest {
 
             assertInvalidInput(result);
             assertThat(result).bodyJson().doesNotHavePath("$.errors");
-            verify(purchaseOrderReceiptService, never()).receivePurchaseOrder(any(), any(), any());
+            verify(purchaseOrderReceiving, never()).receivePurchaseOrder(any(), any(), any());
             verify(purchaseOrderQueryService, never()).getPurchaseOrder(any());
         }
 

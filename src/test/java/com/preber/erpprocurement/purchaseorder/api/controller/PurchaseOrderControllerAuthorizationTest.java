@@ -8,7 +8,7 @@ import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCreateService;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiving;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
 import java.time.Instant;
 import java.util.Arrays;
@@ -62,7 +62,7 @@ class PurchaseOrderControllerAuthorizationTest {
     private PurchaseOrderCommandService purchaseOrderCommandService;
 
     @MockitoBean
-    private PurchaseOrderReceiptService purchaseOrderReceiptService;
+    private PurchaseOrderReceiving purchaseOrderReceiving;
 
     /** 명세의 API별 허용 권한. 요청 본문은 검증을 통과하는 값이라 권한 검사 결과만 응답에 드러난다. */
     private record Endpoint(String name, HttpMethod method, String uri, String body, Set<String> allowedRoles) {
@@ -129,7 +129,7 @@ class PurchaseOrderControllerAuthorizationTest {
         }
         assertForbidden(result);
         verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService,
-                purchaseOrderReceiptService);
+                purchaseOrderReceiving);
     }
 
     @Test
@@ -138,7 +138,7 @@ class PurchaseOrderControllerAuthorizationTest {
         MvcTestResult result = call(ENDPOINTS[0], TOKENS.validToken("GUEST"));
 
         assertForbidden(result);
-        verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService, purchaseOrderReceiptService);
+        verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService, purchaseOrderReceiving);
     }
 
     @Test
@@ -146,7 +146,7 @@ class PurchaseOrderControllerAuthorizationTest {
     void rejectsMissingToken() {
         assertUnauthorized(call(ENDPOINTS[0], null));
         verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService,
-                purchaseOrderReceiptService);
+                purchaseOrderReceiving);
     }
 
     @Test

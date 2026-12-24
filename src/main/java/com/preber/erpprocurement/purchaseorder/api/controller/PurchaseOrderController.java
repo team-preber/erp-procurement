@@ -12,12 +12,12 @@ import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderRece
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderSearchRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderDetailResponse;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderOverviewResponse;
-import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderReceiveResponse;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCreateService;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiving;
+import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -47,7 +47,7 @@ public class PurchaseOrderController {
     private final PurchaseOrderQueryService purchaseOrderQueryService;
     private final PurchaseOrderCreateService purchaseOrderCreateService;
     private final PurchaseOrderCommandService purchaseOrderCommandService;
-    private final PurchaseOrderReceiptService purchaseOrderReceiptService;
+    private final PurchaseOrderReceiving purchaseOrderReceiving;
 
     @Operation(
             summary = "구매 주문 목록 조회",
@@ -224,41 +224,63 @@ public class PurchaseOrderController {
             summary = "구매 주문 전량 입고",
             description = """
                     - 허용 권한: ADMIN, HQ_MANAGER, HQ_STAFF
-                    - CONFIRMED 주문의 입고를 접수하고 RECEIVING으로 바꾼다. 재고 반영은 응답 뒤에 처리하므로 상세를 다시 조회해 결과를 확인한다
-                    - 모든 라인을 발주 수량 그대로 납품 창고 재고에 반영하면 RECEIVED가 된다. 부분 입고는 없다
-                    - 재고 반영이 거절되면(없는 창고, 비활성 창고 등) CONFIRMED로 돌아가고 receiptFailureReason에 사유가 남는다. 다시 접수할 수 있다
-                    - 이미 접수했거나 입고된 주문에 다시 요청하면 새로 접수하지 않고 현재 상태를 반환한다
+                    - CONFIRMED 주문의 모든 라인을 발주 수량 그대로 납품 창고 재고에 반영하고 RECEIVED로 바꾼다. 부분 입고는 없다
+                    - 재고 반영이 실패하면 주문은 CONFIRMED로 남으며 같은 요청으로 다시 시도할 수 있다
+                    - 이미 입고된 주문에 다시 요청하면 재고에 다시 반영하지 않고 현재 상세를 반환한다
                     - 확정 뒤 비활성이 된 부품도 입고한다
+                    - 메시지 방식(erp.procurement.stock-saga.enabled=true)이면 202와 RECEIVING으로 바로 응답한다. 결과는 상세를 다시 조회해 확인한다
+                    - 메시지 방식에서 재고 반영이 거절되면(없는 창고, 비활성 창고 등) CONFIRMED로 돌아가고 receiptFailureReason에 사유가 남는다
                     """
     )
-    @ApiResponse(responseCode = "202", description = "입고 접수 (현재 상태)")
+    @ApiResponse(responseCode = "200", description = "입고 성공 (주문 상세)")
+    @ApiResponse(
+            responseCode = "202",
+            description = "입고 접수 (주문 상세, 메시지 방식). 재고 서비스를 조회하지 않으므로 창고명과 라인의 현재고는 null이고 stockUnavailable은 true다"
+    )
     @ApiResponse(
             responseCode = "400",
             description = """
                     - INVALID_INPUT_VALUE: 잘못된 입력 값 (주문 ID, 입고 일자 누락, 메모 길이)
                     - RECEIPT_DATE_OUT_OF_RANGE: 입고 일자가 서울 기준 확정일 이전이거나 오늘 이후
+                    - WAREHOUSE_NOT_HQ: 본사 창고가 아님 (API 호출 방식)
+                    - WAREHOUSE_INACTIVE: 비활성 창고 (API 호출 방식)
                     """
     )
     @ApiResponse(
             responseCode = "404",
-            description = "PURCHASE_ORDER_NOT_FOUND: 구매 주문 없음"
+            description = """
+                    - PURCHASE_ORDER_NOT_FOUND: 구매 주문 없음
+                    - WAREHOUSE_NOT_FOUND: 창고 없음 (API 호출 방식)
+                    """
     )
     @ApiResponse(
             responseCode = "409",
-            description = "PURCHASE_ORDER_INVALID_STATUS: DRAFT나 CANCELED 주문"
+            description = """
+                    - PURCHASE_ORDER_INVALID_STATUS: 입고할 수 없는 상태의 주문
+                    - PURCHASE_ORDER_RECEIPT_CONFLICT: 재고에 반영된 입고 내용이 주문과 다름 (API 호출 방식)
+                    """
     )
     @ApiResponse(
             responseCode = "503",
-            description = "USER_SERVICE_UNAVAILABLE: User 응답 실패로 작업자를 확인하지 못함"
+            description = """
+                    - INVENTORY_SERVICE_UNAVAILABLE: Inventory 응답 실패로 창고나 재고 반영 결과를 확인하지 못함
+                    - USER_SERVICE_UNAVAILABLE: User 응답 실패로 작업자를 확인하지 못함
+                    """
     )
     @HqRoles
     @PostMapping("/{purchaseOrderId}/receive")
-    public ErpResponse<PurchaseOrderReceiveResponse> receivePurchaseOrder(
+    public ErpResponse<PurchaseOrderDetailResponse> receivePurchaseOrder(
             @Parameter(description = "구매 주문 ID", example = "15") @PathVariable @Positive Long purchaseOrderId,
             @RequestBody @Valid PurchaseOrderReceiveRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return ErpResponse.accepted(purchaseOrderReceiptService.receivePurchaseOrder(purchaseOrderId, request,
-                AuthenticatedUser.from(jwt)));
+        PurchaseOrderStatus status = purchaseOrderReceiving.receivePurchaseOrder(purchaseOrderId, request,
+                AuthenticatedUser.from(jwt));
+        // 메시지 방식은 재고 반영 결과를 기다리지 않으므로 202로 응답한다.
+        if (status == PurchaseOrderStatus.RECEIVING) {
+            return ErpResponse.accepted(purchaseOrderQueryService.getAcceptedPurchaseOrder(purchaseOrderId));
+        }
+        // 상세의 재고 조회(최대 1초)를 주문 락 안에서 하지 않도록 입고 트랜잭션이 끝난 뒤 상세를 읽는다.
+        return ErpResponse.ok(purchaseOrderQueryService.getPurchaseOrder(purchaseOrderId));
     }
 
     @Operation(

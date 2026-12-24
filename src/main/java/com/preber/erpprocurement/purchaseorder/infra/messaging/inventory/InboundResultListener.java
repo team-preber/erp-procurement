@@ -6,6 +6,7 @@ import com.preber.erpprocurement.purchaseorder.application.saga.PurchaseOrderRec
 import com.preber.erpprocurement.purchaseorder.infra.messaging.inventory.dto.InboundResultPayload;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -15,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "erp.procurement.stock-saga.enabled", havingValue = "true")
 public class InboundResultListener {
 
     static final String CONSUMER = "erp-procurement.receiving";
