@@ -152,11 +152,16 @@ public class PurchaseOrderController {
                     """
     )
     @ApiResponse(
+            responseCode = "409",
+            description = "LOCK_CONFLICT: 같은 창고의 주문 등록이나 비활성화가 대기 시간 안에 끝나지 않음"
+    )
+    @ApiResponse(
             responseCode = "503",
             description = """
                     - ITEM_SERVICE_UNAVAILABLE: Item 응답 실패로 부품을 확인하지 못함
                     - INVENTORY_SERVICE_UNAVAILABLE: Inventory 응답 실패로 창고를 확인하지 못함
                     - USER_SERVICE_UNAVAILABLE: User 응답 실패로 작업자를 확인하지 못함
+                    - LOCK_UNAVAILABLE: Redis 장애로 창고 분산 락을 확인하지 못함
                     """
     )
     @HqRoles
