@@ -11,7 +11,7 @@ import com.preber.erpcommon.security.autoconfigure.ErpSecurityAutoConfiguration;
 import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderInProgressResponse;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -42,7 +42,7 @@ class PurchaseOrderInternalControllerTest {
     private MockMvcTester mvc;
 
     @MockitoBean
-    private PurchaseOrderService purchaseOrderService;
+    private PurchaseOrderQueryService purchaseOrderQueryService;
 
     private MvcTestResult getInProgress(String warehouseId, String token) {
         MockMvcTester.MockMvcRequestBuilder request = mvc.get().uri(URI);
@@ -71,7 +71,7 @@ class PurchaseOrderInternalControllerTest {
         @Test
         @DisplayName("창고 ID로 진행 중 주문 여부를 조회해 200으로 반환한다")
         void returnsInProgress() {
-            given(purchaseOrderService.getInProgress(1L)).willReturn(PurchaseOrderInProgressResponse.of(1L, true));
+            given(purchaseOrderQueryService.getInProgress(1L)).willReturn(PurchaseOrderInProgressResponse.of(1L, true));
 
             MvcTestResult result = getInProgress("1", adminToken);
 
@@ -89,7 +89,7 @@ class PurchaseOrderInternalControllerTest {
 
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
-            verify(purchaseOrderService, never()).getInProgress(any());
+            verify(purchaseOrderQueryService, never()).getInProgress(any());
         }
 
         @Test
@@ -99,7 +99,7 @@ class PurchaseOrderInternalControllerTest {
 
             assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_INPUT_VALUE");
-            verify(purchaseOrderService, never()).getInProgress(any());
+            verify(purchaseOrderQueryService, never()).getInProgress(any());
         }
     }
 
@@ -111,7 +111,7 @@ class PurchaseOrderInternalControllerTest {
         @ValueSource(strings = {"ADMIN", "HQ_MANAGER", "HQ_STAFF", "BRANCH_MANAGER", "BRANCH_STAFF"})
         @DisplayName("허용 권한(ALL)의 모든 역할은 200이다")
         void allowsAllRoles(String role) {
-            given(purchaseOrderService.getInProgress(1L)).willReturn(PurchaseOrderInProgressResponse.of(1L, false));
+            given(purchaseOrderQueryService.getInProgress(1L)).willReturn(PurchaseOrderInProgressResponse.of(1L, false));
 
             assertThat(getInProgress("1", TOKENS.validToken(role))).hasStatusOk();
         }
@@ -124,21 +124,21 @@ class PurchaseOrderInternalControllerTest {
             assertThat(result).hasStatus(HttpStatus.FORBIDDEN);
             assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ACCESS_DENIED");
             assertThat(result).headers().doesNotContainHeader(HttpHeaders.WWW_AUTHENTICATE);
-            verifyNoInteractions(purchaseOrderService);
+            verifyNoInteractions(purchaseOrderQueryService);
         }
 
         @Test
         @DisplayName("토큰이 없으면 401 UNAUTHORIZED이고 서비스를 호출하지 않는다")
         void rejectsMissingToken() {
             assertUnauthorized(getInProgress("1", null));
-            verifyNoInteractions(purchaseOrderService);
+            verifyNoInteractions(purchaseOrderQueryService);
         }
 
         @Test
         @DisplayName("서비스가 모르는 키로 서명한 토큰은 401이다")
         void rejectsForgedToken() {
             assertUnauthorized(getInProgress("1", TestTokenFactory.fromRandomKeys().validToken("ADMIN")));
-            verifyNoInteractions(purchaseOrderService);
+            verifyNoInteractions(purchaseOrderQueryService);
         }
 
         @Test

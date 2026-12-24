@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
+import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.global.time.BusinessDate;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
@@ -54,6 +55,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest
 @EnablePostgresTestContainer
+@EnableRedisTestContainer
 class PurchaseOrderConcurrencyTest {
 
     private static final AuthenticatedUser USER = new AuthenticatedUser(3L, "HQ_MANAGER");

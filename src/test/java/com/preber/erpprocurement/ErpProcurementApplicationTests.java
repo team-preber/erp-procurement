@@ -3,6 +3,7 @@ package com.preber.erpprocurement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
+import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @EnablePostgresTestContainer
+@EnableRedisTestContainer
 class ErpProcurementApplicationTests {
 
     @Autowired

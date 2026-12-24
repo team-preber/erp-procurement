@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
+import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.global.time.BusinessDate;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
@@ -39,14 +40,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
 @EnablePostgresTestContainer
-class PurchaseOrderCommandServiceIntegrationTest {
+@EnableRedisTestContainer
+class PurchaseOrderCreateServiceIntegrationTest {
 
     private static final long ITEM_ID = 214L;
     private static final long WAREHOUSE_ID = 1L;
     private static final AuthenticatedUser USER = new AuthenticatedUser(3L, "HQ_STAFF");
 
     @Autowired
-    private PurchaseOrderCommandService commandService;
+    private PurchaseOrderCreateService purchaseOrderCreateService;
 
     @Autowired
     private PurchaseOrderRepository purchaseOrderRepository;
@@ -110,7 +112,7 @@ class PurchaseOrderCommandServiceIntegrationTest {
     void commitsOrderLinesAndHistory() {
         given(actorReader.read(USER)).willReturn(new Actor(3L, "이정민", ActorRole.HQ_STAFF));
 
-        PurchaseOrderSummaryResponse response = commandService.createPurchaseOrder(request, USER);
+        PurchaseOrderSummaryResponse response = purchaseOrderCreateService.createPurchaseOrder(request, USER);
 
         assertThat(response.status()).isEqualTo(PurchaseOrderStatus.DRAFT);
         assertThat(purchaseOrderRepository.findById(response.id())).hasValueSatisfying(order -> {
@@ -132,7 +134,7 @@ class PurchaseOrderCommandServiceIntegrationTest {
         given(actorReader.read(USER)).willReturn(new Actor(3L, "가".repeat(51), ActorRole.HQ_STAFF));
 
         // 테스트 트랜잭션을 열지 않아 서비스 자체의 커밋과 롤백을 검증한다.
-        assertThatThrownBy(() -> commandService.createPurchaseOrder(request, USER))
+        assertThatThrownBy(() -> purchaseOrderCreateService.createPurchaseOrder(request, USER))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .rootCause().isInstanceOfSatisfying(SQLException.class,
                         exception -> assertThat(exception.getSQLState()).isEqualTo("22001"));

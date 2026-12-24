@@ -8,6 +8,7 @@ import com.preber.erpcommon.kafka.event.EventEnvelope;
 import com.preber.erpcommon.kafka.producer.ErpKafkaPublisher;
 import com.preber.erpcommon.testsupport.container.EnableKafkaTestContainer;
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
+import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import com.preber.erpprocurement.global.time.BusinessDate;
 import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture;
@@ -51,6 +52,7 @@ import org.springframework.kafka.core.ConsumerFactory;
 })
 @EnablePostgresTestContainer
 @EnableKafkaTestContainer
+@EnableRedisTestContainer
 class PurchaseOrderReceivingSagaTest {
 
     private static final String REPLIES = "erp.procurement.replies";

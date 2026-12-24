@@ -61,7 +61,7 @@ import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class PurchaseOrderServiceTest {
+class PurchaseOrderQueryServiceTest {
 
     // KST 2026-12-15 00:30
     static final Instant NOW = Instant.parse("2026-12-14T15:30:00Z");
@@ -73,11 +73,11 @@ class PurchaseOrderServiceTest {
     @Mock PurchaseOrderStockReader stockReader;
     @Mock ActorReader actorReader;
 
-    PurchaseOrderService service;
+    PurchaseOrderQueryService service;
 
     @BeforeEach
     void setUp() {
-        service = new PurchaseOrderService(purchaseOrderRepository, purchaseOrderHistoryRepository, warehouseReader,
+        service = new PurchaseOrderQueryService(purchaseOrderRepository, purchaseOrderHistoryRepository, warehouseReader,
                 stockReader, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

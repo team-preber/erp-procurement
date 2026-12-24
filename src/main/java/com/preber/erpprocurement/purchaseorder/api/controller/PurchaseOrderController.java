@@ -15,8 +15,9 @@ import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderOve
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderReceiveResponse;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCreateService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -43,7 +44,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PurchaseOrderController {
 
-    private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderQueryService purchaseOrderQueryService;
+    private final PurchaseOrderCreateService purchaseOrderCreateService;
     private final PurchaseOrderCommandService purchaseOrderCommandService;
     private final PurchaseOrderReceiptService purchaseOrderReceiptService;
 
@@ -73,7 +75,7 @@ public class PurchaseOrderController {
     @GetMapping
     public ErpResponse<PageResponse<PurchaseOrderSummaryResponse>> getPurchaseOrders(
             @ParameterObject @Valid @ModelAttribute PurchaseOrderSearchRequest request) {
-        return ErpResponse.ok(purchaseOrderService.getPurchaseOrders(request));
+        return ErpResponse.ok(purchaseOrderQueryService.getPurchaseOrders(request));
     }
 
     @Operation(
@@ -92,7 +94,7 @@ public class PurchaseOrderController {
     @GetMapping("/overview")
     public ErpResponse<PurchaseOrderOverviewResponse> getOverview(
             @ParameterObject @Valid @ModelAttribute PurchaseOrderOverviewRequest request) {
-        return ErpResponse.ok(purchaseOrderService.getOverview(request));
+        return ErpResponse.ok(purchaseOrderQueryService.getOverview(request));
     }
 
     @Operation(
@@ -113,7 +115,7 @@ public class PurchaseOrderController {
     @GetMapping("/{purchaseOrderId}")
     public ErpResponse<PurchaseOrderDetailResponse> getPurchaseOrder(
             @Parameter(description = "구매 주문 ID", example = "15") @PathVariable @Positive Long purchaseOrderId) {
-        return ErpResponse.ok(purchaseOrderService.getPurchaseOrder(purchaseOrderId));
+        return ErpResponse.ok(purchaseOrderQueryService.getPurchaseOrder(purchaseOrderId));
     }
 
     @Operation(
@@ -151,11 +153,16 @@ public class PurchaseOrderController {
                     """
     )
     @ApiResponse(
+            responseCode = "409",
+            description = "LOCK_CONFLICT: 같은 창고의 주문 등록이나 비활성화가 대기 시간 안에 끝나지 않음"
+    )
+    @ApiResponse(
             responseCode = "503",
             description = """
                     - ITEM_SERVICE_UNAVAILABLE: Item 응답 실패로 부품을 확인하지 못함
                     - INVENTORY_SERVICE_UNAVAILABLE: Inventory 응답 실패로 창고를 확인하지 못함
                     - USER_SERVICE_UNAVAILABLE: User 응답 실패로 작업자를 확인하지 못함
+                    - LOCK_UNAVAILABLE: Redis 장애로 창고 분산 락을 확인하지 못함
                     """
     )
     @HqRoles
@@ -163,7 +170,7 @@ public class PurchaseOrderController {
     public ErpResponse<PurchaseOrderSummaryResponse> createPurchaseOrder(
             @RequestBody @Valid PurchaseOrderCreateRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return ErpResponse.created(purchaseOrderCommandService.createPurchaseOrder(request, AuthenticatedUser.from(jwt)));
+        return ErpResponse.created(purchaseOrderCreateService.createPurchaseOrder(request, AuthenticatedUser.from(jwt)));
     }
 
     @Operation(

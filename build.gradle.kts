@@ -46,6 +46,7 @@ dependencies {
     implementation("com.preber:erp-common-outbox:$erpCommonVersion")
     implementation("com.preber:erp-common-inbox:$erpCommonVersion")
     implementation("com.preber:erp-common-saga:$erpCommonVersion")
+    implementation("com.preber:erp-common-redis:$erpCommonVersion")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")

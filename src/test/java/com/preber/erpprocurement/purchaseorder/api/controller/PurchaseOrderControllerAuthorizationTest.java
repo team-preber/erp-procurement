@@ -7,8 +7,9 @@ import com.preber.erpcommon.security.autoconfigure.ErpSecurityAutoConfiguration;
 import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCreateService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Set;
@@ -52,7 +53,10 @@ class PurchaseOrderControllerAuthorizationTest {
     private MockMvcTester mvc;
 
     @MockitoBean
-    private PurchaseOrderService purchaseOrderService;
+    private PurchaseOrderQueryService purchaseOrderQueryService;
+
+    @MockitoBean
+    private PurchaseOrderCreateService purchaseOrderCreateService;
 
     @MockitoBean
     private PurchaseOrderCommandService purchaseOrderCommandService;
@@ -124,7 +128,8 @@ class PurchaseOrderControllerAuthorizationTest {
             return;
         }
         assertForbidden(result);
-        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
+        verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService,
+                purchaseOrderReceiptService);
     }
 
     @Test
@@ -133,14 +138,15 @@ class PurchaseOrderControllerAuthorizationTest {
         MvcTestResult result = call(ENDPOINTS[0], TOKENS.validToken("GUEST"));
 
         assertForbidden(result);
-        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
+        verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService, purchaseOrderReceiptService);
     }
 
     @Test
     @DisplayName("토큰이 없으면 401 UNAUTHORIZED와 Bearer 인증 헤더를 반환한다")
     void rejectsMissingToken() {
         assertUnauthorized(call(ENDPOINTS[0], null));
-        verifyNoInteractions(purchaseOrderService, purchaseOrderCommandService, purchaseOrderReceiptService);
+        verifyNoInteractions(purchaseOrderQueryService, purchaseOrderCreateService, purchaseOrderCommandService,
+                purchaseOrderReceiptService);
     }
 
     @Test

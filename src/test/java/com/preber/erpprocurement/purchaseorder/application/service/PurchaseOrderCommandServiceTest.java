@@ -12,20 +12,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
-import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
-import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderLineCreateRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.application.actor.ActorReader;
 import com.preber.erpprocurement.purchaseorder.application.history.PurchaseOrderHistoryRecorder;
 import com.preber.erpprocurement.purchaseorder.application.item.PurchaseOrderItemReader;
-import com.preber.erpprocurement.purchaseorder.application.number.PurchaseOrderNumberGenerator;
 import com.preber.erpprocurement.purchaseorder.application.receipt.InventoryReceiptReader;
 import com.preber.erpprocurement.purchaseorder.application.warehouse.PurchaseOrderWarehouseReader;
 import com.preber.erpprocurement.purchaseorder.domain.model.ActorRole;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderHistory;
-import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderLine;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderHistoryRepository;
 import com.preber.erpprocurement.purchaseorder.domain.repository.PurchaseOrderRepository;
@@ -36,7 +32,6 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.respon
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
 import com.preber.erpprocurement.vendor.domain.fixture.VendorFixture;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
-import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -70,12 +65,10 @@ class PurchaseOrderCommandServiceTest {
 
     @Mock PurchaseOrderRepository purchaseOrderRepository;
     @Mock PurchaseOrderHistoryRepository purchaseOrderHistoryRepository;
-    @Mock VendorRepository vendorRepository;
     @Mock ActorReader actorReader;
     @Mock PurchaseOrderItemReader itemReader;
     @Mock PurchaseOrderWarehouseReader warehouseReader;
     @Mock InventoryReceiptReader receiptReader;
-    @Mock PurchaseOrderNumberGenerator numberGenerator;
 
     PurchaseOrderCommandService service;
     Vendor vendor;
@@ -83,144 +76,15 @@ class PurchaseOrderCommandServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PurchaseOrderCommandService(purchaseOrderRepository, vendorRepository,
+        service = new PurchaseOrderCommandService(purchaseOrderRepository,
                 new PurchaseOrderHistoryRecorder(purchaseOrderHistoryRepository), actorReader, itemReader,
-                warehouseReader, receiptReader, numberGenerator, Clock.fixed(NOW, ZoneOffset.UTC));
+                warehouseReader, receiptReader, Clock.fixed(NOW, ZoneOffset.UTC));
         vendor = VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품");
         given(purchaseOrderHistoryRepository.save(any())).willAnswer(invocation -> {
             savedHistories.add(invocation.getArgument(0));
             return invocation.getArgument(0);
         });
-        given(purchaseOrderRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
         given(actorReader.read(USER)).willReturn(STAFF);
-    }
-
-    @Nested
-    @DisplayName("구매 주문 등록")
-    class Create {
-
-        @BeforeEach
-        void setUpReferences() {
-            given(vendorRepository.findById(1L)).willReturn(Optional.of(vendor));
-            given(warehouseReader.readActiveHqWarehouse(1L)).willReturn(HQ);
-            given(itemReader.readActiveItems(anyCollection())).willReturn(Map.of(214L, FILTER, 215L, AIR));
-            given(numberGenerator.generate(TODAY)).willReturn("PO-2026-0007");
-        }
-
-        PurchaseOrderCreateRequest request(LocalDate expectedArrivalDate,
-                                           List<PurchaseOrderLineCreateRequest> lines) {
-            return new PurchaseOrderCreateRequest(1L, 1L, expectedArrivalDate, "12월 정기 발주", lines);
-        }
-
-        PurchaseOrderCreateRequest validRequest() {
-            return request(LocalDate.of(2026, 12, 20), List.of(
-                    new PurchaseOrderLineCreateRequest(214L, 200L, 8_000L),
-                    new PurchaseOrderLineCreateRequest(215L, 10L, 1_000L)));
-        }
-
-        PurchaseOrder savedOrder() {
-            org.mockito.ArgumentCaptor<PurchaseOrder> captor = org.mockito.ArgumentCaptor.forClass(PurchaseOrder.class);
-            verify(purchaseOrderRepository).save(captor.capture());
-            return captor.getValue();
-        }
-
-        @Test
-        @DisplayName("부품 스냅샷과 요청 단가로 DRAFT 주문을 만들고 생성 이력을 남긴다")
-        void createsDraftWithSnapshots() {
-            PurchaseOrderSummaryResponse response = service.createPurchaseOrder(validRequest(), USER);
-
-            PurchaseOrder order = savedOrder();
-            assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
-            assertThat(order.getConfirmedByUserId()).isNull();
-            assertThat(order.getConfirmedAt()).isNull();
-            assertThat(order.getOrderNumber()).isEqualTo("PO-2026-0007");
-            assertThat(order.getWarehouseCode()).isEqualTo("WH-HQ-001");
-            assertThat(order.getCreatedByUserId()).isEqualTo(1L);
-            assertThat(order.getLines()).extracting(PurchaseOrderLine::getLineNumber, PurchaseOrderLine::getItemSku,
-                            PurchaseOrderLine::getItemName, PurchaseOrderLine::getUnit, PurchaseOrderLine::getUnitPrice)
-                    .containsExactly(
-                            org.assertj.core.groups.Tuple.tuple(1, "HMC-EN-00214", "엔진오일 필터", "EA", 8_000L),
-                            org.assertj.core.groups.Tuple.tuple(2, "HMC-EN-00215", "에어 필터", "EA", 1_000L));
-            assertThat(savedHistories).singleElement().satisfies(history -> {
-                assertThat(history.getPreviousStatus()).isNull();
-                assertThat(history.getNewStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
-                assertThat(history.getActorName()).isEqualTo("박철수");
-                assertThat(history.getActorRole()).isEqualTo(ActorRole.HQ_STAFF);
-            });
-            assertThat(response.orderNumber()).isEqualTo("PO-2026-0007");
-            assertThat(response.status()).isEqualTo(PurchaseOrderStatus.DRAFT);
-            assertThat(response.warehouseName()).isEqualTo("본사 중앙창고");
-            assertThat(response.totalAmount()).isEqualTo(1_610_000L);
-            assertThat(response.totalQuantity()).isEqualTo(210L);
-        }
-
-        @Test
-        @DisplayName("UTC로는 어제여도 서울 기준 오늘인 예정일은 받는다")
-        void acceptsTodayInSeoulWhenUtcIsYesterday() {
-            service.createPurchaseOrder(request(TODAY, List.of(new PurchaseOrderLineCreateRequest(214L, 1L, 1L))),
-                    USER);
-
-            assertThat(savedOrder().getExpectedArrivalDate()).isEqualTo(TODAY);
-        }
-
-        @Test
-        @DisplayName("예정일이 서울 기준 오늘보다 이전이면 EXPECTED_ARRIVAL_DATE_OUT_OF_RANGE")
-        void rejectsExpectedArrivalDateBeforeToday() {
-            assertError(request(TODAY.minusDays(1), List.of(new PurchaseOrderLineCreateRequest(214L, 1L, 1L))),
-                    PurchaseOrderErrorCode.EXPECTED_ARRIVAL_DATE_OUT_OF_RANGE);
-        }
-
-        @Test
-        @DisplayName("예정일은 1년 후까지만 받는다")
-        void rejectsExpectedArrivalDateAfterOneYear() {
-            List<PurchaseOrderLineCreateRequest> lines = List.of(new PurchaseOrderLineCreateRequest(214L, 1L, 1L));
-            assertError(request(LocalDate.of(2027, 12, 16), lines),
-                    PurchaseOrderErrorCode.EXPECTED_ARRIVAL_DATE_OUT_OF_RANGE);
-
-            service.createPurchaseOrder(request(LocalDate.of(2027, 12, 15), lines), USER);
-            assertThat(savedOrder().getExpectedArrivalDate()).isEqualTo(LocalDate.of(2027, 12, 15));
-        }
-
-        @Test
-        @DisplayName("같은 부품 라인이 두 번 있으면 Item을 부르지 않고 DUPLICATE_LINE_ITEM")
-        void rejectsDuplicateItem() {
-            assertError(request(TODAY, List.of(new PurchaseOrderLineCreateRequest(214L, 1L, 1L),
-                            new PurchaseOrderLineCreateRequest(214L, 2L, 1L))),
-                    PurchaseOrderErrorCode.DUPLICATE_LINE_ITEM);
-            verifyNoInteractions(itemReader);
-        }
-
-        @Test
-        @DisplayName("거래 중단 공급사면 VENDOR_INACTIVE")
-        void rejectsInactiveVendor() {
-            vendor.changeActive(false);
-
-            assertError(validRequest(), PurchaseOrderErrorCode.VENDOR_INACTIVE);
-        }
-
-        @Test
-        @DisplayName("공급사가 없으면 VENDOR_NOT_FOUND")
-        void rejectsMissingVendor() {
-            given(vendorRepository.findById(1L)).willReturn(Optional.empty());
-
-            assertError(validRequest(), PurchaseOrderErrorCode.VENDOR_NOT_FOUND);
-        }
-
-        @Test
-        @DisplayName("부품 검증이 실패하면 주문을 저장하지 않는다")
-        void doesNotSaveWhenItemCheckFails() {
-            given(itemReader.readActiveItems(anyCollection()))
-                    .willThrow(new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_INACTIVE));
-
-            assertError(validRequest(), PurchaseOrderErrorCode.ITEM_INACTIVE);
-            verify(purchaseOrderRepository, never()).save(any());
-        }
-
-        void assertError(PurchaseOrderCreateRequest request, PurchaseOrderErrorCode errorCode) {
-            assertThatThrownBy(() -> service.createPurchaseOrder(request, USER))
-                    .isInstanceOf(PurchaseOrderException.class)
-                    .extracting("errorCode").isEqualTo(errorCode);
-        }
     }
 
     @Nested

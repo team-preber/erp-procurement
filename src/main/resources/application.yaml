@@ -55,6 +55,10 @@ erp:
     server-url: ${GATEWAY_URL:http://localhost:8080}
   security:
     issuer: ${JWT_ISSUER:erp-auth}
+  # 분산 락 설정. Redis 연결 정보는 REDIS_HOST 등 환경 변수로 받는다.
+  redis:
+    lock:
+      enabled: true
   # 다른 서비스 호출 주소. 서비스 디스커버리를 쓰기 전까지 주소를 직접 넣는다.
   clients:
     item:
