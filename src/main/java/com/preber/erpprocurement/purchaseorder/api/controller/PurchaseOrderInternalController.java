@@ -3,7 +3,7 @@ package com.preber.erpprocurement.purchaseorder.api.controller;
 import com.preber.erpcommon.web.response.ErpResponse;
 import com.preber.erpprocurement.global.security.AllRoles;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderInProgressResponse;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PurchaseOrderInternalController {
 
-    private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderQueryService purchaseOrderQueryService;
 
     @Operation(
             summary = "창고의 진행 중 구매 주문 존재 여부 조회",
@@ -49,6 +49,6 @@ public class PurchaseOrderInternalController {
     public ErpResponse<PurchaseOrderInProgressResponse> getInProgress(
             @Parameter(description = "납품 창고 ID", example = "1", required = true)
             @RequestParam @Positive Long warehouseId) {
-        return ErpResponse.ok(purchaseOrderService.getInProgress(warehouseId));
+        return ErpResponse.ok(purchaseOrderQueryService.getInProgress(warehouseId));
     }
 }
