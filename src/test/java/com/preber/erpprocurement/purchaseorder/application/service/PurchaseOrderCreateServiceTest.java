@@ -54,6 +54,7 @@ import org.mockito.quality.Strictness;
 
 /**
  * 구매 주문 등록 검증
+ * 분산 락은 적용되지 않는다. 락 키와 실제 대기는 PurchaseOrderCreateLockTest가 맡는다.
  * 저장 구간(PurchaseOrderCreator)은 실제 객체로 묶고 리포지토리와 원격 조회만 mock으로 둔다.
  */
 @ExtendWith(MockitoExtension.class)
@@ -85,8 +86,8 @@ class PurchaseOrderCreateServiceTest {
     void setUp() {
         PurchaseOrderCreator creator = new PurchaseOrderCreator(numberGenerator, purchaseOrderRepository,
                 new PurchaseOrderHistoryRecorder(purchaseOrderHistoryRepository));
-        service = new PurchaseOrderCreateService(vendorRepository, warehouseReader, itemReader, actorReader, creator,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new PurchaseOrderCreateService(vendorRepository, itemReader, actorReader,
+                new PurchaseOrderLockedCreator(warehouseReader, creator), Clock.fixed(NOW, ZoneOffset.UTC));
         vendor = VendorFixture.vendorWithId(1L, "VD-001", "대한모터부품");
         given(purchaseOrderHistoryRepository.save(any())).willAnswer(invocation -> {
             savedHistories.add(invocation.getArgument(0));
@@ -207,6 +208,16 @@ class PurchaseOrderCreateServiceTest {
 
         assertError(validRequest(), PurchaseOrderErrorCode.ITEM_INACTIVE);
         verify(purchaseOrderRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("부품 검증이 실패하면 분산 락 구간(창고 확인)에 들어가지 않는다")
+    void doesNotEnterLockedSectionWhenItemCheckFails() {
+        given(itemReader.readActiveItems(anyCollection()))
+                .willThrow(new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_INACTIVE));
+
+        assertError(validRequest(), PurchaseOrderErrorCode.ITEM_INACTIVE);
+        verifyNoInteractions(warehouseReader);
     }
 
     void assertError(PurchaseOrderCreateRequest request, PurchaseOrderErrorCode errorCode) {

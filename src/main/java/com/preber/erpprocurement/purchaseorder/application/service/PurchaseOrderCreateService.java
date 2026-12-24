@@ -8,11 +8,8 @@ import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSum
 import com.preber.erpprocurement.purchaseorder.application.actor.Actor;
 import com.preber.erpprocurement.purchaseorder.application.actor.ActorReader;
 import com.preber.erpprocurement.purchaseorder.application.item.PurchaseOrderItemReader;
-import com.preber.erpprocurement.purchaseorder.application.warehouse.PurchaseOrderWarehouseReader;
-import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderErrorCode;
 import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
-import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
 import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
@@ -29,17 +26,18 @@ import org.springframework.stereotype.Service;
  * 구매 주문 등록
  * 입력 검증과 외부 조회(Inventory 창고, Item 부품, User 작업자)는 트랜잭션 밖에서 하고, 저장만 PurchaseOrderCreator 트랜잭션에서 한다.
  * Feign 호출 중에 DB 커넥션과 채번 행 잠금을 잡지 않기 위해서다.
- * 순서: 중복 부품 → 입고 예정일 → 공급사 → 창고 → 부품 → 작업자 → 저장
+ * 창고 확인과 저장은 PurchaseOrderLockedCreator가 분산 락 안에서 한다. 락을 짧게 잡도록 다른 조회를 먼저 끝낸다.
+ * 커밋한 뒤 락을 풀어야 하므로 이 서비스를 트랜잭션 안에서 호출하지 않는다.
+ * 순서: 중복 부품 → 입고 예정일 → 공급사 → 부품 → 작업자 → (락) 창고 → 저장
  */
 @Service
 @RequiredArgsConstructor
 public class PurchaseOrderCreateService {
 
     private final VendorRepository vendorRepository;
-    private final PurchaseOrderWarehouseReader warehouseReader;
     private final PurchaseOrderItemReader itemReader;
     private final ActorReader actorReader;
-    private final PurchaseOrderCreator purchaseOrderCreator;
+    private final PurchaseOrderLockedCreator purchaseOrderLockedCreator;
     private final Clock clock;
 
     public PurchaseOrderSummaryResponse createPurchaseOrder(PurchaseOrderCreateRequest request,
@@ -49,14 +47,11 @@ public class PurchaseOrderCreateService {
         validateExpectedArrivalDate(request.expectedArrivalDate(), today);
 
         Vendor vendor = readActiveVendor(request.vendorId());
-        WarehouseResponse warehouse = warehouseReader.readActiveHqWarehouse(request.warehouseId());
         Map<Long, ItemResponse> items = itemReader.readActiveItems(
                 request.lines().stream().map(PurchaseOrderLineCreateRequest::itemId).toList());
         Actor actor = actorReader.read(user);
 
-        PurchaseOrderCreateContext context = new PurchaseOrderCreateContext(vendor, warehouse, items, actor, today);
-        PurchaseOrder order = purchaseOrderCreator.create(request, context);
-        return PurchaseOrderSummaryResponse.of(order, warehouse.name(), today);
+        return purchaseOrderLockedCreator.create(request, vendor, items, actor, today);
     }
 
     private Vendor readActiveVendor(Long vendorId) {

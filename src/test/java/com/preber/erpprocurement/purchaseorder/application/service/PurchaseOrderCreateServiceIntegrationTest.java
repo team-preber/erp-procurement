@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
+import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import com.preber.erpprocurement.global.security.AuthenticatedUser;
 import com.preber.erpprocurement.global.time.BusinessDate;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCreateRequest;
@@ -39,6 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
 @EnablePostgresTestContainer
+@EnableRedisTestContainer
 class PurchaseOrderCreateServiceIntegrationTest {
 
     private static final long ITEM_ID = 214L;

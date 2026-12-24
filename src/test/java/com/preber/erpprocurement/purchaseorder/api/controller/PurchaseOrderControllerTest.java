@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.preber.erpcommon.redis.autoconfigure.ErpLockWebAutoConfiguration;
+import com.preber.erpcommon.redis.lock.LockTimeoutException;
 import com.preber.erpcommon.security.autoconfigure.ErpSecurityAutoConfiguration;
 import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
@@ -59,7 +61,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
  */
 @WebMvcTest(PurchaseOrderController.class)
 @ImportAutoConfiguration({ErpCommonWebAutoConfiguration.class, ErpJacksonAutoConfiguration.class,
-        ErpSecurityAutoConfiguration.class})
+        ErpLockWebAutoConfiguration.class, ErpSecurityAutoConfiguration.class})
 class PurchaseOrderControllerTest {
 
     static final String ADMIN_TOKEN = TestTokenFactory.fromTestKeys().validToken("42", "ADMIN");
@@ -137,6 +139,18 @@ class PurchaseOrderControllerTest {
             verify(purchaseOrderCreateService).createPurchaseOrder(eq(new PurchaseOrderCreateRequest(1L, 1L,
                     LocalDate.of(2026, 12, 20), "12월 정기 발주",
                     List.of(new PurchaseOrderLineCreateRequest(214L, 200L, 8_400L)))), eq(ADMIN));
+        }
+
+        @Test
+        @DisplayName("대기 시간 안에 창고 락을 얻지 못하면 409 LOCK_CONFLICT")
+        void returnsLockConflict() {
+            given(purchaseOrderCreateService.createPurchaseOrder(any(), any()))
+                    .willThrow(new LockTimeoutException("erp-inventory:lock:warehouse:1"));
+
+            MvcTestResult result = postJson(URI, VALID_BODY);
+
+            assertThat(result).hasStatus(HttpStatus.CONFLICT);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("LOCK_CONFLICT");
         }
 
         static Stream<Arguments> invalidBodies() {
