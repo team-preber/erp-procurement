@@ -203,6 +203,22 @@ class PurchaseOrderReceivingSagaTest {
     }
 
     @Test
+    @DisplayName("이전 접수의 완료로 이미 입고된 주문은 기한이 지나도 명령을 다시 보내지 않고 Saga를 끝낸다")
+    void stopsResendingWhenAlreadyReceived() throws Exception {
+        UUID first = start();
+        send(failed(first));
+        awaitStatus(PurchaseOrderStatus.CONFIRMED);
+        UUID second = start();
+        send(completed(first));
+        awaitStatus(PurchaseOrderStatus.RECEIVED);
+
+        jdbc.update("UPDATE saga_instances SET deadline_at = NOW() - INTERVAL '1 second' WHERE saga_id = ?", second);
+
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(sagaStatus(second)).isEqualTo("COMPLETED"));
+        assertThat(commandSagaIds()).containsExactly(first, second);
+    }
+
+    @Test
     @DisplayName("입고가 끝난 뒤 온 거절과 중복 완료는 주문을 바꾸지 않는다")
     void ignoresResultsAfterCompletion() throws Exception {
         UUID sagaId = start();

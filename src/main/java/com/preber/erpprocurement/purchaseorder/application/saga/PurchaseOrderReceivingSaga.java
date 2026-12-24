@@ -113,6 +113,11 @@ public class PurchaseOrderReceivingSaga {
         if (saga == null || !saga.isActive()) {
             return;
         }
+        // 이전 접수의 완료가 늦게 와서 이미 입고된 주문이다.
+        if (order.getStatus() == PurchaseOrderStatus.RECEIVED) {
+            sagas.complete(saga);
+            return;
+        }
         log.warn("입고 결과가 늦어 명령을 다시 보냅니다. purchaseOrderId={}, sagaId={}", purchaseOrderId, sagaId);
         sendCommand(order, saga, sagas.readContext(saga, PurchaseOrderReceivingContext.class));
         sagas.moveTo(saga, WAITING_INVENTORY_INBOUND, RESULT_TIMEOUT);
