@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -222,10 +223,29 @@ class PurchaseOrderRepositorySearchTest {
             assertThat(rows.get(1).purchaseOrder().getVendor().getName()).isEqualTo("나공급");
         }
 
-        @Test
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(PurchaseOrderSortField.class)
+        @DisplayName("라인이 없는 주문도 어떤 정렬에서든 합계 0으로 나온다")
+        void includesOrderWithoutLines(PurchaseOrderSortField field) {
+            Vendor vendor = vendorRepository.save(vendor("VD-005", "마공급", "김담당"));
+            purchaseOrderRepository.saveAndFlush(draft(vendor, 1L, "PO-2026-0006", LocalDate.of(2026, 12, 20)));
+            entityManager.clear();
+
+            List<PurchaseOrderQueryDto> rows = purchaseOrderRepository
+                    .search(condition(), new SortSpec<>(field, Sort.Direction.ASC), ALL).getContent();
+
+            assertThat(rows).hasSize(6)
+                    .filteredOn(row -> row.purchaseOrder().getOrderNumber().equals("PO-2026-0006")).singleElement()
+                    .extracting(PurchaseOrderQueryDto::lineCount, PurchaseOrderQueryDto::totalQuantity,
+                            PurchaseOrderQueryDto::totalAmount).containsExactly(0L, null, 0L);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(PurchaseOrderSortField.class)
         @DisplayName("목록의 주문은 공급사를 함께 읽어 추가 조회가 없다")
-        void loadsVendorWithOrder() {
-            List<PurchaseOrderQueryDto> rows = purchaseOrderRepository.search(condition(), ID_TIE_ONLY, ALL).getContent();
+        void loadsVendorWithOrder(PurchaseOrderSortField field) {
+            List<PurchaseOrderQueryDto> rows = purchaseOrderRepository
+                    .search(condition(), new SortSpec<>(field, Sort.Direction.ASC), ALL).getContent();
 
             assertThat(rows).allSatisfy(row -> assertThat(Hibernate.isInitialized(row.purchaseOrder().getVendor())).isTrue());
         }

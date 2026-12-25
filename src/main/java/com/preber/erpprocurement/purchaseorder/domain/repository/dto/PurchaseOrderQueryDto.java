@@ -1,7 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.domain.repository.dto;
 
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
-import com.querydsl.core.annotations.QueryProjection;
 
 /**
  * 구매 주문 목록의 한 행. 주문은 공급사를 함께 읽은 상태다.
@@ -12,7 +11,8 @@ import com.querydsl.core.annotations.QueryProjection;
 public record PurchaseOrderQueryDto(PurchaseOrder purchaseOrder, long lineCount, Long totalQuantity,
                                     long totalAmount) {
 
-    @QueryProjection
-    public PurchaseOrderQueryDto {
+    public static PurchaseOrderQueryDto of(PurchaseOrder purchaseOrder, PurchaseOrderLineSummaryQueryDto summary) {
+        return new PurchaseOrderQueryDto(purchaseOrder, summary.lineCount(), summary.totalQuantity(),
+                summary.totalAmount());
     }
 }
