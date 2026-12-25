@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.warehouse;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
@@ -106,6 +107,14 @@ class PurchaseOrderWarehouseReaderTest {
 
         assertThat(names).containsExactlyEntriesOf(Map.of(1L, "본사 중앙창고"));
         verify(inventoryClient, times(1)).getWarehouse(1L);
+    }
+
+    @Test
+    @DisplayName("회로가 열려 Inventory 호출이 막히면 INVENTORY_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToInventoryUnavailable() {
+        given(inventoryClient.getWarehouse(5L)).willThrow(callNotPermitted());
+
+        assertError(5L, PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
     }
 
     private void assertError(Long warehouseId, PurchaseOrderErrorCode errorCode) {

@@ -6,6 +6,7 @@ import com.preber.erpprocurement.vendor.exception.VendorException;
 import com.preber.erpprocurement.vendor.infra.client.inventory.InventoryClient;
 import com.preber.erpprocurement.vendor.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -52,6 +53,9 @@ public class WarehouseNameReader {
             throw new VendorException(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         } catch (FeignException exception) {
             log.warn("창고 조회에 실패했습니다. warehouseId={}", warehouseId, exception);
+            throw new VendorException(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
+        } catch (CallNotPermittedException exception) {
+            log.warn("창고 조회가 차단됐습니다. warehouseId={}, reason={}", warehouseId, exception.getMessage());
             throw new VendorException(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
         }
         if (response == null || response.getData() == null) {

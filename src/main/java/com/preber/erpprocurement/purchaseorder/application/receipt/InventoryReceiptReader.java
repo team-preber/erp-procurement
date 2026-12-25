@@ -6,6 +6,7 @@ import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,9 @@ public class InventoryReceiptReader {
             response = inventoryClient.getPurchaseReceipt(purchaseOrderId);
         } catch (FeignException exception) {
             log.warn("입고 결과 조회에 실패했습니다. purchaseOrderId={}", purchaseOrderId, exception);
+            throw unavailable();
+        } catch (CallNotPermittedException exception) {
+            log.warn("입고 결과 조회가 차단됐습니다. purchaseOrderId={}, reason={}", purchaseOrderId, exception.getMessage());
             throw unavailable();
         }
         if (response == null || response.getData() == null) {

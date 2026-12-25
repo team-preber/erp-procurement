@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.stock;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -47,6 +48,14 @@ class PurchaseOrderStockReaderTest {
     @DisplayName("재고 조회가 실패하면 비어 있다")
     void returnsEmptyOnFailure() {
         given(stockClient.getStocks(any())).willThrow(mock(FeignException.class));
+
+        assertThat(stockReader.readCurrentQuantities(1L, List.of(214L))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("회로가 열려 재고 조회가 막히면 비어 있다")
+    void openCircuitReturnsEmpty() {
+        given(stockClient.getStocks(any())).willThrow(callNotPermitted());
 
         assertThat(stockReader.readCurrentQuantities(1L, List.of(214L))).isEmpty();
     }

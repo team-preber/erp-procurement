@@ -5,11 +5,13 @@ import static com.preber.erpprocurement.purchaseorder.domain.model.QPurchaseOrde
 import static com.preber.erpprocurement.vendor.domain.model.QVendor.vendor;
 
 import com.preber.erpcommon.web.request.SortSpec;
+import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrder;
 import com.preber.erpprocurement.purchaseorder.domain.model.PurchaseOrderStatus;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderLineSummaryQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderOverviewCountsQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.PurchaseOrderQueryDto;
+import com.preber.erpprocurement.purchaseorder.domain.repository.dto.QPurchaseOrderLineSummaryQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.dto.QPurchaseOrderOverviewCountsQueryDto;
-import com.preber.erpprocurement.purchaseorder.domain.repository.dto.QPurchaseOrderQueryDto;
 import com.preber.erpprocurement.purchaseorder.domain.repository.search.CreatedPeriod;
 import com.preber.erpprocurement.purchaseorder.domain.repository.search.PurchaseOrderSearchCondition;
 import com.preber.erpprocurement.purchaseorder.domain.repository.search.PurchaseOrderSortField;
@@ -24,6 +26,9 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -73,24 +78,14 @@ public class PurchaseOrderRepositoryImpl implements PurchaseOrderRepositoryCusto
         return new CaseBuilder().when(predicate).then(1L).otherwise(0L).sumLong().coalesce(0L);
     }
 
-    // 주문마다 라인을 왼쪽 조인해 집계한다. 주문 id와 공급사 id로 묶으므로 두 엔티티의 컬럼을 그대로 고를 수 있다.
-    // 공급사는 fetch join으로 함께 읽어 목록의 공급사 이름이 추가 조회 없이 채워진다.
     @Override
     public Page<PurchaseOrderQueryDto> search(PurchaseOrderSearchCondition condition,
                                               SortSpec<PurchaseOrderSortField> sort, Pageable pageable) {
         BooleanExpression[] where = conditionsOf(condition);
-
-        List<PurchaseOrderQueryDto> content = queryFactory
-                .select(new QPurchaseOrderQueryDto(purchaseOrder, lineCount, totalQuantity, totalAmount))
-                .from(purchaseOrder)
-                .join(purchaseOrder.vendor, vendor).fetchJoin()
-                .leftJoin(purchaseOrderLine).on(purchaseOrderLine.purchaseOrder.eq(purchaseOrder))
-                .where(where)
-                .groupBy(purchaseOrder.id, vendor.id)
-                .orderBy(orderOf(sort))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+        List<PurchaseOrderQueryDto> content = switch (sort.field()) {
+            case LINE_COUNT, TOTAL_QUANTITY, TOTAL_AMOUNT -> searchByLineTotal(where, sort, pageable);
+            default -> searchByOrder(where, sort, pageable);
+        };
 
         JPAQuery<Long> countQuery = queryFactory
                 .select(purchaseOrder.count())
@@ -101,6 +96,68 @@ public class PurchaseOrderRepositoryImpl implements PurchaseOrderRepositoryCusto
         }
 
         return PageableExecutionUtils.getPage(content, pageable, countQuery::fetchOne);
+    }
+
+    // 주문을 페이지만큼 먼저 자르고 그 주문의 라인만 합산한다. 기간 안의 모든 라인을 읽지 않기 위해서다.
+    private List<PurchaseOrderQueryDto> searchByOrder(BooleanExpression[] where, SortSpec<PurchaseOrderSortField> sort,
+                                                      Pageable pageable) {
+        List<PurchaseOrder> orders = queryFactory
+                .selectFrom(purchaseOrder)
+                .join(purchaseOrder.vendor, vendor).fetchJoin()
+                .where(where)
+                .orderBy(orderOf(sort))
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, PurchaseOrderLineSummaryQueryDto> summaries = queryFactory
+                .select(lineSummary(purchaseOrderLine.purchaseOrder.id))
+                .from(purchaseOrderLine)
+                .where(purchaseOrderLine.purchaseOrder.in(orders))
+                .groupBy(purchaseOrderLine.purchaseOrder.id)
+                .fetch().stream()
+                .collect(Collectors.toMap(PurchaseOrderLineSummaryQueryDto::purchaseOrderId, Function.identity()));
+        return orders.stream()
+                .map(order -> PurchaseOrderQueryDto.of(order, summaries.getOrDefault(order.getId(),
+                        PurchaseOrderLineSummaryQueryDto.empty(order.getId()))))
+                .toList();
+    }
+
+    // 라인 합계로 정렬하려면 조건에 맞는 주문을 모두 합산해야 한다. id와 합계만으로 정렬하고 주문은 자른 뒤에 읽는다.
+    private List<PurchaseOrderQueryDto> searchByLineTotal(BooleanExpression[] where,
+                                                          SortSpec<PurchaseOrderSortField> sort, Pageable pageable) {
+        List<PurchaseOrderLineSummaryQueryDto> summaries = queryFactory
+                .select(lineSummary(purchaseOrder.id))
+                .from(purchaseOrder)
+                .join(purchaseOrder.vendor, vendor)
+                .leftJoin(purchaseOrderLine).on(purchaseOrderLine.purchaseOrder.eq(purchaseOrder))
+                .where(where)
+                .groupBy(purchaseOrder.id)
+                .orderBy(orderOf(sort))
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+        if (summaries.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, PurchaseOrder> orders = queryFactory
+                .selectFrom(purchaseOrder)
+                .join(purchaseOrder.vendor, vendor).fetchJoin()
+                .where(purchaseOrder.id.in(summaries.stream()
+                        .map(PurchaseOrderLineSummaryQueryDto::purchaseOrderId).toList()))
+                .fetch().stream()
+                .collect(Collectors.toMap(PurchaseOrder::getId, Function.identity()));
+        return summaries.stream()
+                .map(summary -> PurchaseOrderQueryDto.of(orders.get(summary.purchaseOrderId()), summary))
+                .toList();
+    }
+
+    private static QPurchaseOrderLineSummaryQueryDto lineSummary(NumberExpression<Long> purchaseOrderId) {
+        return new QPurchaseOrderLineSummaryQueryDto(purchaseOrderId, lineCount, totalQuantity, totalAmount);
     }
 
     private BooleanExpression[] conditionsOf(PurchaseOrderSearchCondition condition) {
