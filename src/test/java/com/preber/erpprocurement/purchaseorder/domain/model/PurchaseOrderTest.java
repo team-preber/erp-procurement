@@ -88,6 +88,7 @@ class PurchaseOrderTest {
                 Arguments.of(PurchaseOrderStatus.CONFIRMED, LocalDate.of(2026, 12, 14), true),
                 Arguments.of(PurchaseOrderStatus.CONFIRMED, LocalDate.of(2026, 12, 15), false),
                 Arguments.of(PurchaseOrderStatus.DRAFT, LocalDate.of(2026, 12, 14), false),
+                Arguments.of(PurchaseOrderStatus.RECEIVING, LocalDate.of(2026, 12, 14), false),
                 Arguments.of(PurchaseOrderStatus.RECEIVED, LocalDate.of(2026, 12, 14), false));
     }
 
@@ -99,6 +100,9 @@ class PurchaseOrderTest {
         PurchaseOrder order = draft(vendor("VD-001"), 1L, "PO-2026-0001", expectedArrivalDate);
         if (status != PurchaseOrderStatus.DRAFT) {
             order.confirm(1L, NOW);
+        }
+        if (status == PurchaseOrderStatus.RECEIVING) {
+            order.startReceiving();
         }
         if (status == PurchaseOrderStatus.RECEIVED) {
             order.receive(1L, TODAY, null, NOW);

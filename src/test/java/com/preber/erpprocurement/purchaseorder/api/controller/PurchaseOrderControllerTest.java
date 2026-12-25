@@ -29,7 +29,7 @@ import org.springframework.data.domain.PageRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.response.PurchaseOrderSummaryResponse;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCommandService;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderCreateService;
-import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiving;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderReceiveRequest;
 import com.preber.erpprocurement.purchaseorder.api.dto.request.PurchaseOrderCancelRequest;
 import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderQueryService;
@@ -85,7 +85,7 @@ class PurchaseOrderControllerTest {
     PurchaseOrderCommandService purchaseOrderCommandService;
 
     @MockitoBean
-    PurchaseOrderReceiptService purchaseOrderReceiptService;
+    PurchaseOrderReceiving purchaseOrderReceiving;
 
     MockMvcTester.MockMvcRequestBuilder withToken(MockMvcTester.MockMvcRequestBuilder request) {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN_TOKEN);
@@ -267,7 +267,7 @@ class PurchaseOrderControllerTest {
             "VD-001", "대한모터부품", 1L, "WH-HQ-001", "본사 중앙창고", PurchaseOrderStatus.DRAFT,
             LocalDate.of(2026, 12, 20), 1, 200L, 1_680_000L, false, Instant.parse("2026-12-03T00:00:00Z"),
             Instant.parse("2026-12-03T00:00:00Z"), "12월 정기 발주", 1L, "박철수", ActorRole.HQ_STAFF,
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             List.of(new PurchaseOrderLineResponse(1, "HMC-EN-00214", "엔진오일 필터", "EA", 200L, 8_400L, 1_680_000L,
                     212L)),
             false,
@@ -333,9 +333,16 @@ class PurchaseOrderControllerTest {
             return postJson(URI + "/15/receive", body);
         }
 
+        void givenReceived(PurchaseOrderStatus status) {
+            given(purchaseOrderReceiving.receivePurchaseOrder(eq(15L),
+                    eq(new PurchaseOrderReceiveRequest(LocalDate.of(2026, 12, 12), "전량 입고")), eq(ADMIN)))
+                    .willReturn(status);
+        }
+
         @Test
-        @DisplayName("입고를 마친 뒤 상세를 다시 읽어 반환한다")
+        @DisplayName("입고를 마치면 상세를 200으로 반환한다")
         void returnsDetailAfterReceive() {
+            givenReceived(PurchaseOrderStatus.RECEIVED);
             given(purchaseOrderQueryService.getPurchaseOrder(15L)).willReturn(DETAIL);
 
             MvcTestResult result = receive("""
@@ -344,10 +351,22 @@ class PurchaseOrderControllerTest {
 
             assertThat(result).hasStatus(HttpStatus.OK);
             assertThat(result).bodyJson().extractingPath("$.data.orderNumber").isEqualTo("PO-2026-0001");
-            org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(purchaseOrderReceiptService, purchaseOrderQueryService);
-            inOrder.verify(purchaseOrderReceiptService).receivePurchaseOrder(eq(15L),
-                    eq(new PurchaseOrderReceiveRequest(LocalDate.of(2026, 12, 12), "전량 입고")), eq(ADMIN));
-            inOrder.verify(purchaseOrderQueryService).getPurchaseOrder(15L);
+        }
+
+        @Test
+        @DisplayName("입고를 접수하면 Inventory를 조회하지 않는 상세를 202로 반환한다")
+        void returnsAcceptedDetail() {
+            givenReceived(PurchaseOrderStatus.RECEIVING);
+            given(purchaseOrderQueryService.getAcceptedPurchaseOrder(15L)).willReturn(DETAIL);
+
+            MvcTestResult result = receive("""
+                    {"receiptDate": "2026-12-12", "receiptMemo": "전량 입고"}
+                    """);
+
+            assertThat(result).hasStatus(HttpStatus.ACCEPTED);
+            assertThat(result).bodyJson().extractingPath("$.data.orderNumber").isEqualTo("PO-2026-0001");
+            assertThat(result).bodyJson().extractingPath("$.data.lines").asArray().isNotEmpty();
+            verify(purchaseOrderQueryService, never()).getPurchaseOrder(any());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -358,7 +377,7 @@ class PurchaseOrderControllerTest {
 
             assertInvalidInput(result);
             assertThat(result).bodyJson().doesNotHavePath("$.errors");
-            verify(purchaseOrderReceiptService, never()).receivePurchaseOrder(any(), any(), any());
+            verify(purchaseOrderReceiving, never()).receivePurchaseOrder(any(), any(), any());
             verify(purchaseOrderQueryService, never()).getPurchaseOrder(any());
         }
 

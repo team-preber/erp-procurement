@@ -9,6 +9,9 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  # 직렬화, 재시도, DLT 기본값은 erp-common-kafka가 정한다. 컨테이너는 SPRING_KAFKA_BOOTSTRAP_SERVERS로 덮어쓴다.
+  kafka:
+    bootstrap-servers: localhost:9092
   # 다른 서비스 호출 시간 제한(ms). 응답이 늦으면 실패로 보고 요청을 막는다.
   cloud:
     openfeign:
@@ -56,6 +59,21 @@ erp:
   redis:
     lock:
       enabled: true
+  # 입고의 재고 반영 방식. true면 Kafka 메시지(Saga), false면 Inventory API 호출
+  # Inventory가 erp.inventory.commands의 구매 주문 명령을 처리할 수 있게 된 뒤 켠다. 끌 때는 RECEIVING 주문이 없어야 한다.
+  procurement:
+    stock-saga:
+      enabled: ${STOCK_SAGA_ENABLED:false}
+  # 메시지 방식을 켠 때만 Kafka에 연결한다.
+  outbox:
+    relay:
+      enabled: ${erp.procurement.stock-saga.enabled}
+  inbox:
+    cleanup:
+      enabled: ${erp.procurement.stock-saga.enabled}
+  saga:
+    deadline:
+      enabled: ${erp.procurement.stock-saga.enabled}
   # 다른 서비스 호출 주소. 서비스 디스커버리를 쓰기 전까지 주소를 직접 넣는다.
   clients:
     item:

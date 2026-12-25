@@ -92,14 +92,14 @@ class PurchaseOrderReceiptServiceTest {
         given(purchaseOrderRepository.findByIdForUpdate(15L)).willReturn(Optional.of(target));
     }
 
-    void receive(LocalDate receiptDate) {
-        service.receivePurchaseOrder(15L, new PurchaseOrderReceiveRequest(receiptDate, "전량 입고"), USER);
+    PurchaseOrderStatus receive(LocalDate receiptDate) {
+        return service.receivePurchaseOrder(15L, new PurchaseOrderReceiveRequest(receiptDate, "전량 입고"), USER);
     }
 
     @Test
     @DisplayName("확정 주문을 재고에 반영한 뒤 입고 처리하고 이력을 남긴다")
     void receivesConfirmedOrder() {
-        receive(RECEIPT_DATE);
+        assertThat(receive(RECEIPT_DATE)).isEqualTo(PurchaseOrderStatus.RECEIVED);
 
         verify(receiptWriter).applyReceipt(order, 3L, "전량 입고");
         verify(purchaseOrderRepository).findByIdForUpdate(15L);

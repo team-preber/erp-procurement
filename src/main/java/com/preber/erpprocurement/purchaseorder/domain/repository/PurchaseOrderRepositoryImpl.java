@@ -46,8 +46,9 @@ public class PurchaseOrderRepositoryImpl implements PurchaseOrderRepositoryCusto
     private static final NumberExpression<Integer> statusOrder = new CaseBuilder()
             .when(purchaseOrder.status.eq(PurchaseOrderStatus.DRAFT)).then(0)
             .when(purchaseOrder.status.eq(PurchaseOrderStatus.CONFIRMED)).then(1)
-            .when(purchaseOrder.status.eq(PurchaseOrderStatus.RECEIVED)).then(2)
-            .otherwise(3);
+            .when(purchaseOrder.status.eq(PurchaseOrderStatus.RECEIVING)).then(2)
+            .when(purchaseOrder.status.eq(PurchaseOrderStatus.RECEIVED)).then(3)
+            .otherwise(4);
 
     private final JPAQueryFactory queryFactory;
 
@@ -56,7 +57,8 @@ public class PurchaseOrderRepositoryImpl implements PurchaseOrderRepositoryCusto
     public PurchaseOrderOverviewCountsQueryDto countOverview(PurchaseOrderSearchCondition condition) {
         NumberExpression<Long> total = countWhen(purchaseOrder.status.ne(PurchaseOrderStatus.CANCELED));
         NumberExpression<Long> draft = countWhen(purchaseOrder.status.eq(PurchaseOrderStatus.DRAFT));
-        NumberExpression<Long> confirmed = countWhen(purchaseOrder.status.eq(PurchaseOrderStatus.CONFIRMED));
+        NumberExpression<Long> confirmed = countWhen(
+                purchaseOrder.status.in(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVING));
         NumberExpression<Long> overdue = countWhen(overdueEq(true, condition.today()));
 
         return queryFactory

@@ -16,8 +16,8 @@ public record PurchaseOrderSearchRequest(
         String keyword,
 
         @Schema(description = """
-                주문 상태 (반복 지정 가능, DRAFT, CONFIRMED, RECEIVED, CANCELED). \
-                생략하면 DRAFT, CONFIRMED, RECEIVED이고 주문 번호를 지정하면 상태 조건 없음""",
+                주문 상태 (반복 지정 가능, DRAFT, CONFIRMED, RECEIVING, RECEIVED, CANCELED). \
+                생략하면 DRAFT, CONFIRMED, RECEIVING, RECEIVED이고 주문 번호를 지정하면 상태 조건 없음""",
                 example = "[\"DRAFT\", \"CONFIRMED\"]")
         List<PurchaseOrderStatus> status,
 

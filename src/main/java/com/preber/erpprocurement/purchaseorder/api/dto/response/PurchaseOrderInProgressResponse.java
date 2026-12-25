@@ -7,7 +7,7 @@ public record PurchaseOrderInProgressResponse(
         @Schema(description = "창고 ID", example = "1")
         Long warehouseId,
 
-        @Schema(description = "진행 중(DRAFT, CONFIRMED) 구매 주문이 하나라도 있으면 true", example = "true")
+        @Schema(description = "진행 중(DRAFT, CONFIRMED, RECEIVING) 구매 주문이 하나라도 있으면 true", example = "true")
         boolean inProgress
 ) {
 

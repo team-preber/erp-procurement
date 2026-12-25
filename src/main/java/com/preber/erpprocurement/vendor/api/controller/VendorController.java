@@ -181,7 +181,7 @@ public class VendorController {
                     - 허용 권한: ADMIN, HQ_MANAGER
                     - false는 거래 중단, true는 거래 재개다
                     - 현재와 같은 상태로 변경해도 성공으로 응답한다
-                    - 진행 중(DRAFT, CONFIRMED) 구매 주문이 있어도 거래 중단할 수 있고, 기존 주문은 취소하지 않는다
+                    - 진행 중(DRAFT, CONFIRMED, RECEIVING) 구매 주문이 있어도 거래 중단할 수 있고, 기존 주문은 취소하지 않는다
                     """
     )
     @ApiResponse(responseCode = "200", description = "수정 성공")

@@ -4,11 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
+import com.preber.erpprocurement.purchaseorder.application.saga.PurchaseOrderReceivingSaga;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiptService;
+import com.preber.erpprocurement.purchaseorder.application.service.PurchaseOrderReceiving;
+import com.preber.erpprocurement.purchaseorder.infra.messaging.inventory.InboundResultListener;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
@@ -19,8 +24,20 @@ class ErpProcurementApplicationTests {
     @Autowired
     private JsonMapper jsonMapper;
 
+    @Autowired
+    private ApplicationContext context;
+
     @Test
     void contextLoads() {
+    }
+
+    @Test
+    @DisplayName("입고는 기본값이 API 호출 방식이고 Kafka로 주고받는 빈을 만들지 않는다")
+    void usesInventoryApiForReceivingByDefault() {
+        assertThat(context.getBean(PurchaseOrderReceiving.class)).isInstanceOf(PurchaseOrderReceiptService.class);
+        assertThat(context.getBeansOfType(PurchaseOrderReceivingSaga.class)).isEmpty();
+        assertThat(context.getBeansOfType(InboundResultListener.class)).isEmpty();
+        assertThat(context.getEnvironment().getProperty("erp.inbox.cleanup.enabled", Boolean.class)).isFalse();
     }
 
     @Test

@@ -57,7 +57,7 @@ public class VendorService {
 
     // 거래 금액에 넣는 상태. 부분 입고가 없으므로 CONFIRMED도 주문 전체 금액이다.
     private static final Set<PurchaseOrderStatus> TRANSACTION_STATUSES =
-            EnumSet.of(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVED);
+            EnumSet.of(PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.RECEIVING, PurchaseOrderStatus.RECEIVED);
 
     private final VendorRepository vendorRepository;
     private final VendorCategoryRepository vendorCategoryRepository;
