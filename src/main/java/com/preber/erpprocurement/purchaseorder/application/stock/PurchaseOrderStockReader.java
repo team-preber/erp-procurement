@@ -5,6 +5,7 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.StockClien
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.StockBatchRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.StockQuantityResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,10 @@ public class PurchaseOrderStockReader {
             response = stockClient.getStocks(new StockBatchRequest(warehouseId, distinctIds));
         } catch (FeignException exception) {
             log.warn("재고 조회에 실패했습니다. warehouseId={}, itemIds={}", warehouseId, distinctIds, exception);
+            return Optional.empty();
+        } catch (CallNotPermittedException exception) {
+            log.warn("재고 조회가 차단됐습니다. warehouseId={}, itemIds={}, reason={}", warehouseId, distinctIds,
+                    exception.getMessage());
             return Optional.empty();
         }
         if (response == null || response.getData() == null) {

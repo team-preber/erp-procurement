@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.receipt;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture.draft;
 import static com.preber.erpprocurement.purchaseorder.domain.fixture.PurchaseOrderFixture.withLine;
 import static com.preber.erpprocurement.vendor.domain.fixture.VendorFixture.vendor;
@@ -186,6 +187,14 @@ class InventoryReceiptWriterTest {
     @DisplayName("타임아웃처럼 결과를 모르면 INVENTORY_SERVICE_UNAVAILABLE")
     void mapsOtherFailureToUnavailable() {
         given(inventoryClient.applyPurchaseReceipt(any())).willThrow(mock(RetryableException.class));
+
+        assertApplyError(PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("회로가 열려 입고 반영이 막히면 INVENTORY_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToInventoryUnavailable() {
+        given(inventoryClient.applyPurchaseReceipt(any())).willThrow(callNotPermitted());
 
         assertApplyError(PurchaseOrderErrorCode.INVENTORY_SERVICE_UNAVAILABLE);
     }

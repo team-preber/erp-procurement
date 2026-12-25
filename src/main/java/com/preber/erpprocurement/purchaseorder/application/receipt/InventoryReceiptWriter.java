@@ -10,6 +10,7 @@ import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.reques
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.request.PurchaseReceiptRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.ReceiptResultResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -53,6 +54,9 @@ public class InventoryReceiptWriter {
             result = readReceiptAfterConflict(order, exception);
         } catch (FeignException exception) {
             log.warn("입고 재고 반영 결과를 확인하지 못했습니다. purchaseOrderId={}", order.getId(), exception);
+            throw unavailable();
+        } catch (CallNotPermittedException exception) {
+            log.warn("입고 재고 반영이 차단됐습니다. purchaseOrderId={}, reason={}", order.getId(), exception.getMessage());
             throw unavailable();
         }
         if (result == null || result.movements() == null) {

@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.vendor.application.warehouse;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.BDDMockito.given;
@@ -70,5 +71,15 @@ class WarehouseNameReaderTest {
             assertThat(thrown).isInstanceOfSatisfying(VendorException.class, exception ->
                     assertThat(exception.getErrorCode()).isEqualTo(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE));
         }
+    }
+
+    @Test
+    @DisplayName("회로가 열려 Inventory 호출이 막히면 INVENTORY_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToUnavailable() {
+        given(inventoryClient.getWarehouse(1L)).willThrow(callNotPermitted());
+
+        Throwable thrown = catchThrowable(() -> warehouseNameReader.readNames(List.of(1L)));
+        assertThat(thrown).isInstanceOfSatisfying(VendorException.class, exception ->
+                assertThat(exception.getErrorCode()).isEqualTo(VendorErrorCode.INVENTORY_SERVICE_UNAVAILABLE));
     }
 }

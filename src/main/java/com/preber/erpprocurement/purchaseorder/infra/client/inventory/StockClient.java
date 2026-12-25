@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * 시간 제한은 application.yaml의 contextId 설정(purchaseOrderStockClient)에 있다.
  */
 @FeignClient(name = "erp-inventory", contextId = "purchaseOrderStockClient", url = "${erp.clients.inventory.url}",
-        path = "/internal/v1/stocks")
+        path = "/internal/v1/stocks", fallbackFactory = StockClientFallbackFactory.class)
 public interface StockClient {
 
     // 요청한 부품마다 한 건씩 요청 순서로 반환한다. 재고 행이 없으면 현재고 0이다.

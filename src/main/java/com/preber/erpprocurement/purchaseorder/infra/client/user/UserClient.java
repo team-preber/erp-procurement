@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
  * User 서비스의 사용자 단건 조회 내부 API. 구매 주문 이력의 작업자 이름 스냅샷에 쓴다.
  */
 @FeignClient(name = "erp-user", contextId = "purchaseOrderUserClient", url = "${erp.clients.user.url}",
-        path = "/internal/v1/users")
+        path = "/internal/v1/users", fallbackFactory = UserClientFallbackFactory.class)
 public interface UserClient {
 
     @GetMapping("/{userId}")
