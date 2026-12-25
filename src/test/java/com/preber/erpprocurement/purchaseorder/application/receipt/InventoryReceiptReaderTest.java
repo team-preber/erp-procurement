@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.receipt;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
@@ -76,6 +77,14 @@ class InventoryReceiptReaderTest {
     @DisplayName("타임아웃처럼 조회하지 못하면 INVENTORY_SERVICE_UNAVAILABLE")
     void failsOnOtherFailure() {
         given(inventoryClient.getPurchaseReceipt(15L)).willThrow(mock(RetryableException.class));
+
+        assertUnavailable();
+    }
+
+    @Test
+    @DisplayName("회로가 열려 입고 결과 조회가 막히면 INVENTORY_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToInventoryUnavailable() {
+        given(inventoryClient.getPurchaseReceipt(15L)).willThrow(callNotPermitted());
 
         assertUnavailable();
     }

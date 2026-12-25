@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.item;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -86,6 +87,14 @@ class PurchaseOrderItemReaderTest {
     void skipsEmptyRequest() {
         assertThat(itemReader.readActiveItems(List.of())).isEmpty();
         verifyNoInteractions(itemClient);
+    }
+
+    @Test
+    @DisplayName("회로가 열려 Item 호출이 막히면 ITEM_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToItemUnavailable() {
+        given(itemClient.getItems(new ItemBatchRequest(List.of(214L)))).willThrow(callNotPermitted());
+
+        assertError(List.of(214L), PurchaseOrderErrorCode.ITEM_SERVICE_UNAVAILABLE);
     }
 
     private void assertError(List<Long> itemIds, PurchaseOrderErrorCode errorCode) {

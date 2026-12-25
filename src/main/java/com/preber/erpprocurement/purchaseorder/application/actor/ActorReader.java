@@ -8,6 +8,7 @@ import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.UserClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.user.dto.response.UserInternalResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +41,9 @@ public class ActorReader {
             response = userClient.getUser(userId);
         } catch (FeignException exception) {
             log.warn("작업자 조회에 실패했습니다. userId={}", userId, exception);
+            throw unavailable();
+        } catch (CallNotPermittedException exception) {
+            log.warn("작업자 조회가 차단됐습니다. userId={}, reason={}", userId, exception.getMessage());
             throw unavailable();
         }
         if (response == null || response.getData() == null || response.getData().name() == null) {

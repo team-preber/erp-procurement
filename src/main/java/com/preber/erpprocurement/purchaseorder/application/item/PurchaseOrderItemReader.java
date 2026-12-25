@@ -7,6 +7,7 @@ import com.preber.erpprocurement.purchaseorder.infra.client.item.ItemClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.request.ItemBatchRequest;
 import com.preber.erpprocurement.purchaseorder.infra.client.item.dto.response.ItemResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,9 @@ public class PurchaseOrderItemReader {
             response = itemClient.getItems(new ItemBatchRequest(itemIds));
         } catch (FeignException exception) {
             log.warn("부품 조회에 실패했습니다. itemIds={}", itemIds, exception);
+            throw new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_SERVICE_UNAVAILABLE);
+        } catch (CallNotPermittedException exception) {
+            log.warn("부품 조회가 차단됐습니다. itemIds={}, reason={}", itemIds, exception.getMessage());
             throw new PurchaseOrderException(PurchaseOrderErrorCode.ITEM_SERVICE_UNAVAILABLE);
         }
         if (response == null || response.getData() == null) {

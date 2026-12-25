@@ -1,6 +1,10 @@
 package com.preber.erpprocurement.support;
 
+import com.preber.erpprocurement.global.config.FeignCircuitBreakerConfig;
 import com.preber.erpprocurement.global.config.FeignClientConfig;
+import com.preber.erpprocurement.global.feign.RethrowingFallbackFactory;
+import io.github.resilience4j.springboot.circuitbreaker.autoconfigure.CircuitBreakerAutoConfiguration;
+import io.github.resilience4j.springboot.timelimiter.autoconfigure.TimeLimiterAutoConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -9,7 +13,10 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JAutoConfiguration;
 import org.springframework.cloud.openfeign.FeignAutoConfiguration;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
@@ -26,9 +33,14 @@ import org.wiremock.spring.EnableWireMock;
         "erp.clients.item.url", "erp.clients.inventory.url", "erp.clients.user.url"}))
 public @interface FeignClientTest {
 
-    @Import(FeignClientConfig.class)
+    @Import({FeignClientConfig.class, FeignCircuitBreakerConfig.class})
+    // @FeignClient의 fallbackFactory 빈만 올린다
+    @ComponentScan(basePackages = "com.preber.erpprocurement", useDefaultFilters = false,
+            includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
+                    classes = RethrowingFallbackFactory.class))
     @ImportAutoConfiguration({FeignAutoConfiguration.class, JacksonAutoConfiguration.class,
-            HttpMessageConvertersAutoConfiguration.class})
+            HttpMessageConvertersAutoConfiguration.class, CircuitBreakerAutoConfiguration.class,
+            TimeLimiterAutoConfiguration.class, Resilience4JAutoConfiguration.class})
     class Config {
     }
 }

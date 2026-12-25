@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.vendor.application.category;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.BDDMockito.given;
@@ -99,6 +100,15 @@ class VendorCategoryReaderTest {
 
         given(itemClient.getCategories(List.of(30L))).willReturn(ErpResponse.ok(null));
         assertErrorCode(catchThrowable(() -> vendorCategoryReader.readCategories(List.of(30L))),
+                VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("회로가 열려 Item 호출이 막히면 ITEM_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToUnavailable() {
+        given(itemClient.getCategories(List.of(20L))).willThrow(callNotPermitted());
+
+        assertErrorCode(catchThrowable(() -> vendorCategoryReader.readCategories(List.of(20L))),
                 VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
     }
 

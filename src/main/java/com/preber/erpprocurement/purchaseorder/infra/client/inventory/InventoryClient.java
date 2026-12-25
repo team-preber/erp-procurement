@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 @FeignClient(name = "erp-inventory", contextId = "purchaseOrderInventoryClient", url = "${erp.clients.inventory.url}",
-        path = "/internal/v1")
+        path = "/internal/v1", fallbackFactory = PurchaseOrderInventoryClientFallbackFactory.class)
 public interface InventoryClient {
 
     // 창고 단건 조회. 비활성 창고도 반환한다.

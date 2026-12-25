@@ -6,6 +6,7 @@ import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.InventoryClient;
 import com.preber.erpprocurement.purchaseorder.infra.client.inventory.dto.response.WarehouseResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -65,6 +66,9 @@ public class PurchaseOrderWarehouseReader {
             throw unavailable();
         } catch (FeignException exception) {
             log.warn("창고 조회에 실패했습니다. warehouseId={}", warehouseId, exception);
+            throw unavailable();
+        } catch (CallNotPermittedException exception) {
+            log.warn("창고 조회가 차단됐습니다. warehouseId={}, reason={}", warehouseId, exception.getMessage());
             throw unavailable();
         }
         if (response == null || response.getData() == null) {

@@ -6,6 +6,7 @@ import com.preber.erpprocurement.vendor.exception.VendorException;
 import com.preber.erpprocurement.vendor.infra.client.item.ItemClient;
 import com.preber.erpprocurement.vendor.infra.client.item.dto.response.CategoryResponse;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,9 @@ public class VendorCategoryReader {
             response = itemClient.getCategories(categoryIds);
         } catch (FeignException exception) {
             log.warn("분류 조회에 실패했습니다. categoryIds={}", categoryIds, exception);
+            throw new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
+        } catch (CallNotPermittedException exception) {
+            log.warn("분류 조회가 차단됐습니다. categoryIds={}, reason={}", categoryIds, exception.getMessage());
             throw new VendorException(VendorErrorCode.ITEM_SERVICE_UNAVAILABLE);
         }
         if (response == null || response.getData() == null) {

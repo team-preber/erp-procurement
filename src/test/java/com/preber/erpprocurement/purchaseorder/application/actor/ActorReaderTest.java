@@ -1,5 +1,6 @@
 package com.preber.erpprocurement.purchaseorder.application.actor;
 
+import static com.preber.erpprocurement.support.CircuitBreakerFixture.callNotPermitted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
@@ -83,6 +84,14 @@ class ActorReaderTest {
     void rejectsNonNumericSubject() {
         assertUnavailable(user("abc", "HQ_STAFF"));
         verifyNoInteractions(userClient);
+    }
+
+    @Test
+    @DisplayName("회로가 열려 User 호출이 막히면 USER_SERVICE_UNAVAILABLE")
+    void openCircuitMapsToUserUnavailable() {
+        given(userClient.getUser(3L)).willThrow(callNotPermitted());
+
+        assertUnavailable(user("3", "HQ_STAFF"));
     }
 
     private void assertUnavailable(AuthenticatedUser user) {
