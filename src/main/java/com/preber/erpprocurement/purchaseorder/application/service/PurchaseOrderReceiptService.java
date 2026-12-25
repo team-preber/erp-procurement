@@ -17,17 +17,19 @@ import com.preber.erpprocurement.purchaseorder.exception.PurchaseOrderException;
 import java.time.Clock;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 구매 주문 전량 입고. 재고 반영(Inventory)이 성공해야 주문을 RECEIVED로 바꾼다.
+ * 구매 주문 전량 입고 (API 호출 방식). 재고 반영(Inventory)이 성공해야 주문을 RECEIVED로 바꾼다.
  * 재고 반영이 실패하면 예외로 트랜잭션을 롤백해 주문을 CONFIRMED로 남기고, 같은 요청으로 다시 시도하게 한다.
  * Inventory가 주문 번호로 중복 반영을 막으므로 재시도해도 재고가 두 번 늘지 않는다.
  */
 @Service
 @RequiredArgsConstructor
-public class PurchaseOrderReceiptService {
+@ConditionalOnProperty(name = "erp.procurement.stock-saga.enabled", havingValue = "false", matchIfMissing = true)
+public class PurchaseOrderReceiptService implements PurchaseOrderReceiving {
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderHistoryRecorder historyRecorder;
@@ -38,13 +40,14 @@ public class PurchaseOrderReceiptService {
 
     // 작업자와 창고 확인은 잠금 전에 끝낸다. 재고 반영은 같은 주문의 취소와 겹치지 않도록 락을 쥔 채 호출한다.
     // 이미 입고된 주문은 재시도로 보고 아무것도 하지 않는다.
+    @Override
     @Transactional
-    public void receivePurchaseOrder(Long purchaseOrderId, PurchaseOrderReceiveRequest request,
-                                     AuthenticatedUser user) {
+    public PurchaseOrderStatus receivePurchaseOrder(Long purchaseOrderId, PurchaseOrderReceiveRequest request,
+                                                    AuthenticatedUser user) {
         PurchaseOrderStateQueryDto state = purchaseOrderRepository.findStateById(purchaseOrderId)
                 .orElseThrow(() -> new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_NOT_FOUND));
         if (isAlreadyReceived(state.status())) {
-            return;
+            return PurchaseOrderStatus.RECEIVED;
         }
         Actor actor = actorReader.read(user);
         warehouseReader.readActiveHqWarehouse(state.warehouseId());
@@ -52,12 +55,13 @@ public class PurchaseOrderReceiptService {
         PurchaseOrder order = purchaseOrderRepository.findByIdForUpdate(purchaseOrderId)
                 .orElseThrow(() -> new PurchaseOrderException(PurchaseOrderErrorCode.PURCHASE_ORDER_NOT_FOUND));
         if (isAlreadyReceived(order.getStatus())) {
-            return;
+            return PurchaseOrderStatus.RECEIVED;
         }
         validateReceiptDate(order, request.receiptDate());
         receiptWriter.applyReceipt(order, actor.userId(), request.receiptMemo());
         order.receive(actor.userId(), request.receiptDate(), request.receiptMemo(), clock.instant());
         historyRecorder.record(order, PurchaseOrderStatus.CONFIRMED, actor);
+        return order.getStatus();
     }
 
     private static boolean isAlreadyReceived(PurchaseOrderStatus status) {

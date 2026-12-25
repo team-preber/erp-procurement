@@ -33,7 +33,7 @@ public record PurchaseOrderSummaryResponse(
         @Schema(description = "납품 창고명 (Inventory에서 창고를 찾지 못하면 null)", example = "본사 중앙창고", nullable = true)
         String warehouseName,
 
-        @Schema(description = "상태 (DRAFT, CONFIRMED, RECEIVED, CANCELED)", example = "DRAFT")
+        @Schema(description = "상태 (DRAFT, CONFIRMED, RECEIVING, RECEIVED, CANCELED)", example = "DRAFT")
         PurchaseOrderStatus status,
 
         @Schema(description = "입고 예정일", example = "2026-12-20")

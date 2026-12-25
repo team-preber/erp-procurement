@@ -37,6 +37,12 @@ public final class PurchaseOrderFixture {
         return purchaseOrder;
     }
 
+    public static PurchaseOrder receiving(Vendor vendor, Long warehouseId, String orderNumber, Instant confirmedAt) {
+        PurchaseOrder purchaseOrder = confirmed(vendor, warehouseId, orderNumber, confirmedAt);
+        purchaseOrder.startReceiving();
+        return purchaseOrder;
+    }
+
     public static PurchaseOrder received(Vendor vendor, Long warehouseId, String orderNumber, Instant confirmedAt,
                                          LocalDate receiptDate) {
         PurchaseOrder purchaseOrder = confirmed(vendor, warehouseId, orderNumber, confirmedAt);

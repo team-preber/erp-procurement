@@ -69,7 +69,7 @@ public class PurchaseOrderCommandService {
     }
 
     // 같은 주문의 입고와 겹치지 않도록 잠근 뒤 상태를 본다. 같은 사유의 재요청은 기존 결과를 그대로 돌려준다.
-    // 확정 주문은 입고 처리 중 응답이 유실됐을 수 있어 재고에 입고가 반영됐는지 락을 쥔 채 확인한다.
+    // 입고 처리 중(RECEIVING)이면 취소할 수 없다. 확정 주문도 거절된 뒤 늦게 반영됐을 수 있어 재고에 입고가 있는지 락을 쥔 채 확인한다.
     // 취소해도 라인은 지우지 않는다.
     @Transactional
     public PurchaseOrderSummaryResponse cancelPurchaseOrder(Long purchaseOrderId, PurchaseOrderCancelRequest request,

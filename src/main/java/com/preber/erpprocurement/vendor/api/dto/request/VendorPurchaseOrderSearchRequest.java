@@ -8,7 +8,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 @Schema(description = "공급사 거래 이력 검색 조건")
 public record VendorPurchaseOrderSearchRequest(
-        @Schema(description = "주문 상태 (DRAFT, CONFIRMED, RECEIVED, CANCELED, 생략 시 취소 포함 전체)", example = "CONFIRMED")
+        @Schema(description = "주문 상태 (DRAFT, CONFIRMED, RECEIVING, RECEIVED, CANCELED, 생략 시 취소 포함 전체)", example = "CONFIRMED")
         PurchaseOrderStatus status,
 
         @Schema(description = "페이지 번호 (0부터 시작, 생략 시 0)", example = "0")

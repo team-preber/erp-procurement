@@ -38,7 +38,7 @@ public record PurchaseOrderDetailResponse(
         @Schema(description = "납품 창고명 (Inventory에서 창고를 찾지 못하면 null)", example = "본사 중앙창고", nullable = true)
         String warehouseName,
 
-        @Schema(description = "상태", example = "RECEIVED")
+        @Schema(description = "상태 (DRAFT, CONFIRMED, RECEIVING, RECEIVED, CANCELED)", example = "RECEIVED")
         PurchaseOrderStatus status,
 
         @Schema(description = "입고 예정일", example = "2026-12-10")
@@ -113,6 +113,10 @@ public record PurchaseOrderDetailResponse(
         @Schema(description = "입고 처리 일시", example = "2026-12-03T11:00:00+09:00", nullable = true)
         Instant receivedAt,
 
+        @Schema(description = "마지막 입고가 거절된 사유 (거절된 적이 없거나 다시 접수하면 null)",
+                example = "비활성 창고의 재고는 변경할 수 없습니다.", nullable = true)
+        String receiptFailureReason,
+
         @Schema(description = "취소 일시", nullable = true)
         Instant canceledAt,
 
@@ -134,7 +138,10 @@ public record PurchaseOrderDetailResponse(
                                                  List<PurchaseOrderHistory> histories,
                                                  Optional<Map<Long, Long>> currentQuantities) {
         PurchaseOrderHistory created = historyOf(histories, PurchaseOrderStatus.DRAFT);
-        PurchaseOrderHistory confirmed = historyOf(histories, PurchaseOrderStatus.CONFIRMED);
+        // 입고가 거절돼 CONFIRMED로 돌아온 이력의 작업자는 확정자가 아니다.
+        PurchaseOrderHistory confirmed = historyOf(
+                histories.stream().filter(history -> history.getPreviousStatus() != PurchaseOrderStatus.RECEIVING).toList(),
+                PurchaseOrderStatus.CONFIRMED);
         PurchaseOrderHistory received = historyOf(histories, PurchaseOrderStatus.RECEIVED);
         PurchaseOrderHistory canceled = historyOf(histories, PurchaseOrderStatus.CANCELED);
         List<PurchaseOrderLineResponse> lines = order.getLines().stream()
@@ -152,6 +159,7 @@ public record PurchaseOrderDetailResponse(
                 order.getReceivedByUserId(), nameOf(received), roleOf(received),
                 order.getCanceledByUserId(), nameOf(canceled), roleOf(canceled),
                 order.getConfirmedAt(), order.getReceiptDate(), order.getReceiptMemo(), order.getReceivedAt(),
+                order.getReceiptFailureReason(),
                 order.getCanceledAt(), order.getCancelReason(),
                 lines, currentQuantities.isEmpty(),
                 histories.stream().map(PurchaseOrderHistoryResponse::from).toList());

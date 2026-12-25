@@ -14,7 +14,7 @@ public record VendorPurchaseOrderResponse(
         @Schema(description = "구매 주문 번호", example = "PO-2026-0007")
         String orderNumber,
 
-        @Schema(description = "주문 상태 (DRAFT, CONFIRMED, RECEIVED, CANCELED)", example = "CONFIRMED")
+        @Schema(description = "주문 상태 (DRAFT, CONFIRMED, RECEIVING, RECEIVED, CANCELED)", example = "CONFIRMED")
         PurchaseOrderStatus status,
 
         @Schema(description = "확정 시각 (발주일, 확정 전이면 null)", example = "2026-05-23T10:00:00+09:00", nullable = true)

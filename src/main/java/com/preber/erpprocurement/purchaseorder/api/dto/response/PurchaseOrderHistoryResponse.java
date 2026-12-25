@@ -11,7 +11,7 @@ public record PurchaseOrderHistoryResponse(
         @Schema(description = "이력 ID", example = "1")
         Long id,
 
-        @Schema(description = "이 이력으로 바뀐 상태 (DRAFT: 생성, CONFIRMED: 확정, RECEIVED: 입고, CANCELED: 취소)",
+        @Schema(description = "이 이력으로 바뀐 상태 (DRAFT: 생성, CONFIRMED: 확정 또는 입고 거절, RECEIVING: 입고 접수, RECEIVED: 입고, CANCELED: 취소)",
                 example = "DRAFT")
         PurchaseOrderStatus newStatus,
 
