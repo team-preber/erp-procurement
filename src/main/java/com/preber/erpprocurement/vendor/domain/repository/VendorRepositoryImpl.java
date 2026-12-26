@@ -15,6 +15,8 @@ import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,13 +29,56 @@ public class VendorRepositoryImpl implements VendorRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
 
-    // 공급사마다 구매 주문을 왼쪽 조인해 최근 확정 시각을 집계한다. 공급사 id로 묶으므로 공급사 컬럼은 그대로 고를 수 있다.
     @Override
     public Page<VendorQueryDto> search(VendorSearchCondition condition, SortSpec<VendorSortField> sort,
                                        Pageable pageable) {
         BooleanExpression[] where = conditionsOf(condition);
 
-        List<VendorQueryDto> content = queryFactory
+        List<VendorQueryDto> content = switch (sort.field()) {
+            case CODE, NAME -> searchByVendor(where, sort, pageable);
+            case LAST_CONFIRMED_AT -> searchByLastConfirmedAt(where, sort, pageable);
+        };
+
+        JPAQuery<Long> countQuery = queryFactory
+                .select(vendor.count())
+                .from(vendor)
+                .where(where);
+
+        return PageableExecutionUtils.getPage(content, pageable, countQuery::fetchOne);
+    }
+
+    // 공급사를 페이지만큼 먼저 자르고 그 공급사의 주문만 집계한다. 모든 구매 주문을 읽지 않기 위해서다.
+    private List<VendorQueryDto> searchByVendor(BooleanExpression[] where, SortSpec<VendorSortField> sort,
+                                                Pageable pageable) {
+        List<Vendor> vendors = queryFactory
+                .selectFrom(vendor)
+                .where(where)
+                .orderBy(orderOf(sort))
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+        if (vendors.isEmpty()) {
+            return List.of();
+        }
+
+        // 확정된 주문이 없는 공급사는 결과에 없다.
+        Map<Long, Instant> lastConfirmedAtByVendor = queryFactory
+                .select(purchaseOrder.vendor.id, lastConfirmedAt)
+                .from(purchaseOrder)
+                .where(purchaseOrder.vendor.in(vendors), purchaseOrder.confirmedAt.isNotNull())
+                .groupBy(purchaseOrder.vendor.id)
+                .fetch().stream()
+                .collect(Collectors.toMap(row -> row.get(purchaseOrder.vendor.id), row -> row.get(lastConfirmedAt)));
+        return vendors.stream()
+                .map(found -> new VendorQueryDto(found, lastConfirmedAtByVendor.get(found.getId())))
+                .toList();
+    }
+
+    // 최근 확정 시각으로 정렬하려면 조건에 맞는 공급사의 주문을 모두 집계해야 한다.
+    // 공급사 id로 묶으므로 공급사 컬럼은 그대로 고를 수 있다.
+    private List<VendorQueryDto> searchByLastConfirmedAt(BooleanExpression[] where, SortSpec<VendorSortField> sort,
+                                                         Pageable pageable) {
+        return queryFactory
                 .select(new QVendorQueryDto(vendor, lastConfirmedAt))
                 .from(vendor)
                 .leftJoin(purchaseOrder).on(purchaseOrder.vendor.eq(vendor))
@@ -43,13 +88,6 @@ public class VendorRepositoryImpl implements VendorRepositoryCustom {
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();
-
-        JPAQuery<Long> countQuery = queryFactory
-                .select(vendor.count())
-                .from(vendor)
-                .where(where);
-
-        return PageableExecutionUtils.getPage(content, pageable, countQuery::fetchOne);
     }
 
     @Override

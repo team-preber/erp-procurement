@@ -56,6 +56,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -96,10 +96,18 @@ class VendorServiceTest {
     @Mock
     private WarehouseNameReader warehouseNameReader;
 
-    @InjectMocks
     private VendorService vendorService;
 
     private final Vendor dongbang = vendorWithId(4L, "VD-004", "동방전장");
+
+    // VendorFinder는 Repository 조회를 묶기만 하므로 실제 객체를 쓴다.
+    @BeforeEach
+    void setUp() {
+        VendorFinder vendorFinder = new VendorFinder(vendorRepository, vendorCategoryRepository,
+                purchaseOrderRepository, purchaseOrderHistoryRepository);
+        vendorService = new VendorService(vendorRepository, vendorCategoryRepository, purchaseOrderRepository,
+                vendorFinder, vendorCategoryReader, warehouseNameReader);
+    }
 
     private static void assertErrorCode(Throwable thrown, VendorErrorCode errorCode) {
         assertThat(thrown).isInstanceOfSatisfying(VendorException.class,
