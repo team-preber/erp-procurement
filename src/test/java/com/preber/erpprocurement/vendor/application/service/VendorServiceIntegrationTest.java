@@ -3,6 +3,8 @@ package com.preber.erpprocurement.vendor.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
@@ -24,6 +26,7 @@ import com.preber.erpprocurement.vendor.domain.model.Vendor;
 import com.preber.erpprocurement.vendor.domain.repository.VendorCategoryRepository;
 import com.preber.erpprocurement.vendor.domain.repository.VendorRepository;
 import jakarta.persistence.EntityManagerFactory;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,10 +39,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 공급사 목록, 상세, 거래 이력이 Item과 Inventory를 부르는 동안 DB 커넥션을 잡지 않는지 검증한다.
+ * 공급사 목록, 상세, 거래 이력이 Item과 Inventory를 부르는 동안 DB 커넥션을 잡지 않는지와,
+ * 상세의 거래 집계가 여러 쿼리를 같은 시점으로 읽는지 검증한다.
  * 테스트 트랜잭션이 있으면 항상 커넥션을 잡으므로 쓰지 않고, 만든 데이터는 직접 지운다.
  */
 @SpringBootTest
@@ -58,8 +66,11 @@ class VendorServiceIntegrationTest {
     @Autowired
     private VendorCategoryRepository vendorCategoryRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private PurchaseOrderRepository purchaseOrderRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
@@ -100,10 +111,17 @@ class VendorServiceIntegrationTest {
                 PurchaseOrderFixture.draft(vendor, 1L, "PO-V-" + UUID.randomUUID()), 214L, "EA", 10, 100));
     }
 
+    // setUp이 중간에 실패해도 만든 데이터까지 지우도록 주문이 아니라 공급사를 기준으로 지운다.
     @AfterEach
     void tearDown() {
-        jdbcTemplate.update("DELETE FROM purchase_order_lines WHERE purchase_order_id = ?", order.getId());
-        jdbcTemplate.update("DELETE FROM purchase_orders WHERE id = ?", order.getId());
+        if (vendor == null) {
+            return;
+        }
+        jdbcTemplate.update("""
+                DELETE FROM purchase_order_lines
+                WHERE purchase_order_id IN (SELECT id FROM purchase_orders WHERE vendor_id = ?)
+                """, vendor.getId());
+        jdbcTemplate.update("DELETE FROM purchase_orders WHERE vendor_id = ?", vendor.getId());
         jdbcTemplate.update("DELETE FROM vendor_categories WHERE vendor_id = ?", vendor.getId());
         jdbcTemplate.update("DELETE FROM vendors WHERE id = ?", vendor.getId());
     }
@@ -134,6 +152,32 @@ class VendorServiceIntegrationTest {
         assertThat(connectionHeld).containsExactly(false);
         assertThat(detail.categories()).containsExactly(VendorCategoryResponse.of(ELECTRIC, "전장"));
         assertThat(detail.summary().totalOrderCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("상세는 집계하는 사이에 주문 확정이 커밋돼도 건수, 금액, 확정 시각을 같은 시점으로 읽는다")
+    void readsSummaryFromSameSnapshot() {
+        doAnswer(invocation -> {
+            confirmInOtherTransaction();
+            // 저장소가 프록시라 callRealMethod를 쓸 수 없어 스파이의 기본 동작으로 실제 저장소를 부른다.
+            return mockingDetails(purchaseOrderRepository).getMockCreationSettings().getDefaultAnswer()
+                    .answer(invocation);
+        }).when(purchaseOrderRepository).sumAmountByVendorAndStatusIn(any(), any());
+
+        VendorDetailResponse detail = service.getVendor(vendor.getId());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM purchase_orders WHERE id = ?", String.class, order.getId())).isEqualTo("CONFIRMED");
+        assertThat(detail.summary().statusCounts().draft()).isEqualTo(1);
+        assertThat(detail.summary().totalTransactionAmount()).isZero();
+        assertThat(detail.summary().lastConfirmedAt()).isNull();
+    }
+
+    private void confirmInOtherTransaction() {
+        TransactionTemplate otherTransaction = new TransactionTemplate(transactionManager);
+        otherTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        otherTransaction.executeWithoutResult(status ->
+                purchaseOrderRepository.findById(order.getId()).orElseThrow().confirm(1L, Instant.now()));
     }
 
     @Test
