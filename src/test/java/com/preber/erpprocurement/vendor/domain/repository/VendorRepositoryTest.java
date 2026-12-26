@@ -16,6 +16,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -161,6 +163,25 @@ class VendorRepositoryTest {
 
             assertThat(codesOf(page.getContent())).containsExactly("VD-004");
             assertThat(page.getTotalElements()).isEqualTo(4);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(VendorSortField.class)
+        @DisplayName("어느 필드로 정렬해도 페이지마다 공급사의 마지막 확정 시각이 같고, 확정 이력이 없으면 null이다")
+        void keepsLastConfirmedAtAcrossPages(VendorSortField field) {
+            SortSpec<VendorSortField> sort = new SortSpec<>(field, Sort.Direction.DESC);
+            Map<String, Instant> lastConfirmedAt = new HashMap<>();
+            for (int page = 0; page < 4; page++) {
+                vendorRepository.search(new VendorSearchCondition(null, null, null), sort, PageRequest.of(page, 1))
+                        .forEach(row -> lastConfirmedAt.put(row.vendor().getCode(), row.lastConfirmedAt()));
+            }
+
+            Map<String, Instant> expected = new HashMap<>();
+            expected.put("VD-001", MAY_23);
+            expected.put("VD-002", MAY_22);
+            expected.put("VD-003", null);
+            expected.put("VD-004", null);
+            assertThat(lastConfirmedAt).isEqualTo(expected);
         }
 
         @Test
