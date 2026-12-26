@@ -224,14 +224,21 @@ class PurchaseOrderRepositoryTest {
     class OrderLookups {
 
         @Test
-        @DisplayName("상세 조회는 공급사를 함께 읽는다")
-        void loadsVendorWithOrder() {
-            Long id = purchaseOrderRepository.findAll().getFirst().getId();
+        @DisplayName("상세 조회는 공급사와 라인을 함께 읽고 라인은 번호 순서다")
+        void loadsVendorAndLinesWithOrder() {
+            PurchaseOrder order = purchaseOrderRepository.findAll().getFirst();
+            withLine(order, 901L, "EA", 1, 10);
+            withLine(order, 902L, "EA", 2, 10);
+            Long id = order.getId();
+            int lineCount = order.getLines().size();
+            entityManager.flush();
             entityManager.clear();
 
-            PurchaseOrder found = purchaseOrderRepository.findWithVendorById(id).orElseThrow();
+            PurchaseOrder found = purchaseOrderRepository.findWithVendorAndLinesById(id).orElseThrow();
 
             assertThat(Hibernate.isInitialized(found.getVendor())).isTrue();
+            assertThat(Hibernate.isInitialized(found.getLines())).isTrue();
+            assertThat(found.getLines()).hasSize(lineCount).extracting("lineNumber", Integer.class).isSorted();
         }
 
         @Test
