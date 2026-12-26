@@ -78,8 +78,9 @@ class PurchaseOrderQueryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PurchaseOrderQueryService(purchaseOrderRepository, purchaseOrderHistoryRepository, warehouseReader,
-                stockReader, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new PurchaseOrderQueryService(purchaseOrderRepository,
+                new PurchaseOrderFinder(purchaseOrderRepository, purchaseOrderHistoryRepository), warehouseReader, stockReader,
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Nested
@@ -217,7 +218,7 @@ class PurchaseOrderQueryServiceTest {
                     history(PurchaseOrderStatus.RECEIVED, 3L, "이정민", ActorRole.HQ_STAFF),
                     history(PurchaseOrderStatus.CONFIRMED, 2L, "김영희", ActorRole.HQ_MANAGER),
                     history(PurchaseOrderStatus.DRAFT, 1L, "박철수", ActorRole.HQ_STAFF));
-            given(purchaseOrderRepository.findWithVendorById(15L)).willReturn(Optional.of(order));
+            given(purchaseOrderRepository.findWithVendorAndLinesById(15L)).willReturn(Optional.of(order));
             given(purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(15L))
                     .willReturn(histories);
             given(warehouseReader.readNames(List.of(1L))).willReturn(Map.of(1L, "본사 중앙창고"));
@@ -277,7 +278,7 @@ class PurchaseOrderQueryServiceTest {
             PurchaseOrderHistory rejected = PurchaseOrderHistory.builder().purchaseOrder(order)
                     .previousStatus(PurchaseOrderStatus.RECEIVING).newStatus(PurchaseOrderStatus.CONFIRMED)
                     .actorUserId(3L).actorName("이정민").actorRole(ActorRole.HQ_STAFF).build();
-            given(purchaseOrderRepository.findWithVendorById(15L)).willReturn(Optional.of(order));
+            given(purchaseOrderRepository.findWithVendorAndLinesById(15L)).willReturn(Optional.of(order));
             given(purchaseOrderHistoryRepository.findByPurchaseOrder_IdOrderByCreatedAtDescIdDesc(15L))
                     .willReturn(List.of(rejected,
                             history(PurchaseOrderStatus.RECEIVING, 3L, "이정민", ActorRole.HQ_STAFF),
@@ -304,7 +305,7 @@ class PurchaseOrderQueryServiceTest {
         @Test
         @DisplayName("주문이 없으면 PURCHASE_ORDER_NOT_FOUND")
         void rejectsMissingOrder() {
-            given(purchaseOrderRepository.findWithVendorById(99L)).willReturn(Optional.empty());
+            given(purchaseOrderRepository.findWithVendorAndLinesById(99L)).willReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.getPurchaseOrder(99L))
                     .isInstanceOf(PurchaseOrderException.class)

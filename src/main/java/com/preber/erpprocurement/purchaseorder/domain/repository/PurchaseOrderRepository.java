@@ -25,8 +25,9 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     @Query("SELECT po FROM PurchaseOrder po WHERE po.id = :purchaseOrderId")
     Optional<PurchaseOrder> findByIdForUpdate(@Param("purchaseOrderId") Long purchaseOrderId);
 
-    @EntityGraph(attributePaths = "vendor")
-    Optional<PurchaseOrder> findWithVendorById(Long purchaseOrderId);
+    // 상세 조회용. 공급사와 라인을 한 번에 읽는다.
+    @EntityGraph(attributePaths = {"vendor", "lines"})
+    Optional<PurchaseOrder> findWithVendorAndLinesById(Long purchaseOrderId);
 
     // 잠그기 전 확인용. 엔티티를 읽지 않아야 뒤의 findByIdForUpdate가
     // 영속성 컨텍스트에 남은 옛 상태 대신 DB의 최신 상태를 읽는다.
