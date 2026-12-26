@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /** 구매 주문 상세. 요약 필드에 작업자, 처리 정보, 라인, 이력을 더한다. 필드 순서는 API 명세의 응답 예시를 따른다. */
 @Schema(description = "구매 주문 상세")
@@ -133,10 +132,11 @@ public record PurchaseOrderDetailResponse(
         List<PurchaseOrderHistoryResponse> histories
 ) {
 
+    // currentQuantities는 부품 ID별 현재고다. 재고를 조회하지 못했으면 비우고 stockUnavailable을 true로 넘긴다.
     // 작업자 이름과 역할은 해당 상태로 바뀐 이력의 스냅샷이다. 이력이 없으면 null이다.
     public static PurchaseOrderDetailResponse of(PurchaseOrder order, String warehouseName, LocalDate today,
                                                  List<PurchaseOrderHistory> histories,
-                                                 Optional<Map<Long, Long>> currentQuantities) {
+                                                 Map<Long, Long> currentQuantities, boolean stockUnavailable) {
         PurchaseOrderHistory created = historyOf(histories, PurchaseOrderStatus.DRAFT);
         // 입고가 거절돼 CONFIRMED로 돌아온 이력의 작업자는 확정자가 아니다.
         PurchaseOrderHistory confirmed = historyOf(
@@ -145,8 +145,7 @@ public record PurchaseOrderDetailResponse(
         PurchaseOrderHistory received = historyOf(histories, PurchaseOrderStatus.RECEIVED);
         PurchaseOrderHistory canceled = historyOf(histories, PurchaseOrderStatus.CANCELED);
         List<PurchaseOrderLineResponse> lines = order.getLines().stream()
-                .map(line -> PurchaseOrderLineResponse.of(line,
-                        currentQuantities.map(quantities -> quantities.get(line.getItemId())).orElse(null)))
+                .map(line -> PurchaseOrderLineResponse.of(line, currentQuantities.get(line.getItemId())))
                 .toList();
 
         return new PurchaseOrderDetailResponse(order.getId(), order.getOrderNumber(), order.getVendor().getId(),
@@ -161,7 +160,7 @@ public record PurchaseOrderDetailResponse(
                 order.getConfirmedAt(), order.getReceiptDate(), order.getReceiptMemo(), order.getReceivedAt(),
                 order.getReceiptFailureReason(),
                 order.getCanceledAt(), order.getCancelReason(),
-                lines, currentQuantities.isEmpty(),
+                lines, stockUnavailable,
                 histories.stream().map(PurchaseOrderHistoryResponse::from).toList());
     }
 

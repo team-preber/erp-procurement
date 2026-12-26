@@ -90,12 +90,12 @@ public class PurchaseOrderQueryService {
         String warehouseName = warehouseReader.readNames(List.of(order.getWarehouseId())).get(order.getWarehouseId());
         Optional<Map<Long, Long>> currentQuantities = stockReader.readCurrentQuantities(order.getWarehouseId(),
                 order.getLines().stream().map(PurchaseOrderLine::getItemId).toList());
-        return toDetail(detail, warehouseName, currentQuantities);
+        return toDetail(detail, warehouseName, currentQuantities.orElse(Map.of()), currentQuantities.isEmpty());
     }
 
     // 입고 접수 응답용 상세. Inventory가 멈춰 있어도 접수 결과를 돌려주도록 창고명과 현재고를 조회하지 않고 비운다.
     public PurchaseOrderDetailResponse getAcceptedPurchaseOrder(Long purchaseOrderId) {
-        return toDetail(purchaseOrderFinder.findDetail(purchaseOrderId), null, Optional.empty());
+        return toDetail(purchaseOrderFinder.findDetail(purchaseOrderId), null, Map.of(), true);
     }
 
     // KPI 카드는 주문의 현재 상태를 세므로 등록 기간으로 거르지 않는다. 오래전에 확정된 지연 주문도 빠지지 않아야 한다.
@@ -107,9 +107,9 @@ public class PurchaseOrderQueryService {
     }
 
     private PurchaseOrderDetailResponse toDetail(PurchaseOrderDetailDto detail, String warehouseName,
-                                                 Optional<Map<Long, Long>> currentQuantities) {
+                                                 Map<Long, Long> currentQuantities, boolean stockUnavailable) {
         return PurchaseOrderDetailResponse.of(detail.order(), warehouseName, BusinessDate.today(clock),
-                detail.histories(), currentQuantities);
+                detail.histories(), currentQuantities, stockUnavailable);
     }
 
     // SortParser는 정렬 생략 시 오름차순이므로 생략한 경우만 최신순 기본값을 직접 쓴다.
